@@ -8,6 +8,7 @@ a projekt dodržuje [Semantic Versioning](https://semver.org/lang/cs/).
 ## [Unreleased]
 
 ### Added
+- Článek „Portál občana napadli přes redakční systém, který stát tři roky neaktualizoval“ (`content/posts/2026/2026-12-08-portal-obcana-redakcni-system-bez-aktualizaci.md`) o útoku na Portál občana z 29. 11. 2026: stavba portálu (Strapi, publikace, aplikace), veřejně dostupná redakce, hypotézy průniku včetně CVE-2026-27886, atribuce Gothic Panda a komunikace státu. Titulní obrázek `static/assets/portal-obcana-hacked-gothic-panda.webp` (930×534, WebP 9 kB, snímek záložky s nápisem útočníka)
 - Článek „Šéf Protonu přestřelil s AI ve firmě, která stojí na důvěře…“ (`content/posts/2026/2026-10-30-sef-protonu-prestrelil-s-ai.md`) podle reportáže 404 Media. Titulní obrázek `static/assets/andy-yen-proton.webp` (1920×1080, WebP 53 kB), odkaz na reportáž 404 Media. Doplněno prohlášení Protonu z X s odkazem (omluva, popření měřicího softwaru a přepohovorů, slib zveřejnit pravidla pro AI) s komentářem. Upravena formulace bodu o přepohovorech a komentář k ní odkazuje na anglický originál. Doplněn další vývoj: Yenova obhajoba na Redditu (modely bez bezpečnostních omezení), zrušení přepohovorů na poradě celé firmy (404 Media, Frandroid)
 - `docs/gotchas.md`: pravidlo kontrolovat před vydáním článku titulní obrázek a odkazy na zdroje
 
