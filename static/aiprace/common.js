@@ -179,15 +179,27 @@ window.Aiprace = (function () {
   }
 
   // ── Shared Top Navigation + Theme Toggle ───────────────────────────
+  function applyTheme(theme) {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
+    root.style.colorScheme = theme;
+  }
+
   function initTheme() {
     const STORAGE_KEY = "aiprace-theme";
-    const root = document.documentElement;
-    const sys = () => (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    const sys = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     const stored = localStorage.getItem(STORAGE_KEY);
-    root.setAttribute("data-theme", stored === "light" || stored === "dark" ? stored : sys());
+    if (stored === "light" || stored === "dark") {
+      applyTheme(stored);
+    } else {
+      document.documentElement.setAttribute("data-theme", sys());
+      document.documentElement.style.colorScheme = "light dark";
+    }
 
-    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-      if (!localStorage.getItem(STORAGE_KEY)) root.setAttribute("data-theme", sys());
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        document.documentElement.setAttribute("data-theme", sys());
+      }
     });
   }
 
@@ -222,8 +234,8 @@ window.Aiprace = (function () {
 
     mount.querySelector("#theme-toggle").addEventListener("click", () => {
       const root = document.documentElement;
-      const next = (root.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
-      root.setAttribute("data-theme", next);
+      const next = (root.getAttribute("data-theme") || "light") === "dark" ? "light" : "dark";
+      applyTheme(next);
       localStorage.setItem("aiprace-theme", next);
     });
   }
