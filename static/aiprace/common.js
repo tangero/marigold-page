@@ -1,0 +1,481 @@
+/**
+ * AI Expozice českého trhu práce — Shared MPA Core (common.js)
+ * Provides navigation, theme toggle, data loaders, diacritics-free search,
+ * formatting helpers, sparkline SVG, and native <dialog> AI prompt modal.
+ */
+
+window.Aiprace = (function () {
+  "use strict";
+
+  const DEFAULT_WEIGHTS = { tok: 0.4, tes: 0.35, tol: 0.25 };
+
+  const ISCO_MAJOR_NAMES = {
+    "0": "Ozbrojené síly",
+    "1": "Zákonodárci a řídící pracovníci",
+    "2": "Specialisté",
+    "3": "Techničtí a odborní pracovníci",
+    "4": "Úředníci",
+    "5": "Služby a prodej",
+    "6": "Zemědělství a lesnictví",
+    "7": "Řemeslníci a opraváři",
+    "8": "Obsluha strojů a montéři",
+    "9": "Pomocní pracovníci",
+  };
+
+  const MAJOR_COLORS = {
+    "0": "#78909c", "1": "#ab47bc", "2": "#42a5f5", "3": "#26c6da",
+    "4": "#ef5350", "5": "#ffa726", "6": "#66bb6a", "7": "#8d6e63",
+    "8": "#ffca28", "9": "#ec407a",
+  };
+
+  const NAV_ITEMS = [
+    { id: "home", href: "index.html", label: "Úvod" },
+    { id: "pruvodce", href: "pruvodce.html", label: "Průvodce pozicí" },
+    { id: "duchody", href: "duchody.html", label: "Tichá automatizace" },
+    { id: "trendy", href: "trendy.html", label: "Růsty a poklesy" },
+    { id: "mapa", href: "mapa.html", label: "Mapa trhu" },
+    { id: "obory", href: "obory.html", label: "Obory & metodika" },
+  ];
+
+  // ── Cached promises ────────────────────────────────────────────────
+  let _corePromise = null;
+  let _nspPromise = null;
+  let _upskillPromise = null;
+  let _synPromise = null;
+
+  function loadCoreData() {
+    if (!_corePromise) {
+      _corePromise = fetch("data.json").then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      }).then(d => {
+        d._byCode = {};
+        for (const o of d.occupations) d._byCode[o.code] = o;
+        return d;
+      });
+    }
+    return _corePromise;
+  }
+
+  function loadNsp() {
+    if (!_nspPromise) {
+      _nspPromise = fetch("nsp.json")
+        .then(r => (r.ok ? r.json() : []))
+        .catch(() => []);
+    }
+    return _nspPromise;
+  }
+
+  function loadUpskilling() {
+    if (!_upskillPromise) {
+      _upskillPromise = fetch("upskilling.json")
+        .then(r => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
+    }
+    return _upskillPromise;
+  }
+
+  function loadSynonyms() {
+    if (!_synPromise) {
+      _synPromise = fetch("synonyms.json")
+        .then(r => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
+    }
+    return _synPromise;
+  }
+
+  // ── Formatting & Color Helpers ─────────────────────────────────────
+  const stripDiacritics = (s) =>
+    String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const fmtNum = (n) => {
+    if (n == null || Number.isNaN(n)) return "—";
+    if (Math.abs(n) >= 1_000_000) return (n / 1_000_000).toFixed(2).replace(".", ",") + " mil.";
+    if (Math.abs(n) >= 1_000) return Math.round(n).toLocaleString("cs-CZ");
+    return String(Math.round(n));
+  };
+
+  const fmtCZK = (n) => (n == null ? "—" : Math.round(n).toLocaleString("cs-CZ") + " Kč");
+
+  const fmtPct = (n, showSign = false) => {
+    if (n == null || Number.isNaN(n)) return "—";
+    const sign = showSign && n > 0 ? "+" : "";
+    return `${sign}${Number(n).toFixed(1).replace(".", ",")} %`;
+  };
+
+  function lerpRgb(c1, c2, t) {
+    const k = Math.max(0, Math.min(1, t));
+    const r = Math.round(c1[0] + (c2[0] - c1[0]) * k);
+    const g = Math.round(c1[1] + (c2[1] - c1[1]) * k);
+    const b = Math.round(c1[2] + (c2[2] - c1[2]) * k);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function exposureColor(score) {
+    if (score == null) return "#3a3a5e";
+    const t = Math.max(0, Math.min(1, score / 10));
+    if (t < 0.25) return lerpRgb([46, 125, 50], [104, 159, 56], t / 0.25);
+    if (t < 0.5) return lerpRgb([104, 159, 56], [249, 168, 37], (t - 0.25) / 0.25);
+    if (t < 0.75) return lerpRgb([249, 168, 37], [239, 108, 0], (t - 0.5) / 0.25);
+    return lerpRgb([239, 108, 0], [198, 40, 40], (t - 0.75) / 0.25);
+  }
+
+  function barColor(score) {
+    if (score <= 3) return "#4caf50";
+    if (score <= 6) return "#ffc107";
+    return "#f44336";
+  }
+
+  function computeExposure(occ, w = DEFAULT_WEIGHTS) {
+    if (!occ || occ.tokenizovatelnost == null) return null;
+    return +(
+      w.tok * occ.tokenizovatelnost +
+      w.tes * occ.testovatelnost +
+      w.tol * occ.tolerance_k_chybe
+    ).toFixed(1);
+  }
+
+  function getDynamicAttritionZone(occ, w = DEFAULT_WEIGHTS) {
+    const exp = computeExposure(occ, w);
+    const a55 = occ.age55_pct;
+    if (exp == null || a55 == null) return "stabilni";
+    if (exp >= 6.0 && a55 >= 15.0) return "ticha_automatizace";
+    if (exp >= 6.0 && a55 < 15.0) return "mlady_ai_obor";
+    if (exp < 5.5 && a55 >= 17.0) return "demograficky_nedostatek";
+    return "stabilni";
+  }
+
+  function copyTextSafe(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+  }
+
+  function debounce(fn, delay) {
+    let timer;
+    return function (...args) {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(this, args), delay);
+    };
+  }
+
+  // ── Shared Top Navigation + Theme Toggle ───────────────────────────
+  function initTheme() {
+    const STORAGE_KEY = "aiprace-theme";
+    const root = document.documentElement;
+    const sys = () => (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    const stored = localStorage.getItem(STORAGE_KEY);
+    root.setAttribute("data-theme", stored === "light" || stored === "dark" ? stored : sys());
+
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+      if (!localStorage.getItem(STORAGE_KEY)) root.setAttribute("data-theme", sys());
+    });
+  }
+
+  function renderNav(activeId) {
+    initTheme();
+    const mount = document.getElementById("site-nav");
+    if (!mount) return;
+
+    mount.innerHTML = `
+      <nav class="site-nav-inner" aria-label="Hlavní navigace">
+        <a href="index.html" class="site-brand">AI &amp; práce v ČR</a>
+        <div class="site-nav-links">
+          ${NAV_ITEMS.map(item => `
+            <a href="${item.href}" class="site-nav-link ${item.id === activeId ? "active" : ""}"
+               ${item.id === activeId ? 'aria-current="page"' : ""}>${esc(item.label)}</a>
+          `).join("")}
+        </div>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Přepnout světlý/tmavý režim" title="Přepnout světlý/tmavý režim">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </nav>
+    `;
+
+    mount.querySelector("#theme-toggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = (root.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("aiprace-theme", next);
+    });
+  }
+
+  function renderFooter() {
+    const mount = document.getElementById("site-footer");
+    if (!mount) return;
+    mount.innerHTML = `
+      <p>
+        Zdroje dat:
+        <a href="https://data.mpsv.cz/web/data/ispv-zamestnani" target="_blank" rel="noopener">ISPV/MPSV</a> ·
+        <a href="https://data.csu.gov.cz" target="_blank" rel="noopener">ČSÚ (Sčítání 2021)</a> ·
+        <a href="https://ec.europa.eu/eurostat" target="_blank" rel="noopener">Eurostat LFS</a> ·
+        <a href="https://data.mpsv.cz/portal" target="_blank" rel="noopener">Úřad práce ČR</a> ·
+        <a href="https://nsp.cz" target="_blank" rel="noopener">NSP.cz</a> ·
+        <a href="https://github.com/pgmyrek/2025_GenAI_scores_ISCO08" target="_blank" rel="noopener">ILO 2025</a> ·
+        <a href="https://github.com/microsoft/working-with-ai" target="_blank" rel="noopener">Microsoft</a> ·
+        <a href="https://huggingface.co/datasets/Anthropic/EconomicIndex" target="_blank" rel="noopener">Anthropic</a>
+      </p>
+      <p>
+        Autor projektu: <strong>Patrick Zandl</strong> (<a href="https://www.marigold.cz/item/jak-moc-je-vas-business-ai-tokenizovatelny/" target="_blank" rel="noopener">Marigold.cz</a> · Zandl AI Therapy Company) ·
+        Otevřený kód a data: <a href="https://github.com/tangero/Aiprace" target="_blank" rel="noopener">github.com/tangero/Aiprace</a>
+      </p>
+    `;
+  }
+
+  // ── Shared Profession Search Component ─────────────────────────────
+  function mountSearch(inputEl, resultsEl, data, onSelect) {
+    let synonyms = {};
+    loadSynonyms().then(s => { synonyms = s; });
+
+    inputEl.addEventListener("focus", () => { loadNsp(); });
+
+    inputEl.addEventListener("input", async () => {
+      const normQuery = stripDiacritics(inputEl.value.trim());
+      if (normQuery.length < 2) {
+        resultsEl.style.display = "none";
+        return;
+      }
+
+      const nspList = await loadNsp();
+      const synCodes = new Set();
+      for (const [key, codes] of Object.entries(synonyms)) {
+        if (key.includes(normQuery) || normQuery.includes(key)) {
+          for (const c of codes) synCodes.add(c);
+        }
+      }
+
+      const ispvMatches = data.occupations
+        .map(occ => {
+          const idx = stripDiacritics(occ.name).indexOf(normQuery);
+          const codeMatch = (occ.code || "").startsWith(normQuery);
+          const synMatch = synCodes.has(occ.code);
+          if (idx === -1 && !codeMatch && !synMatch) return null;
+          const rank = codeMatch ? 0 : (synMatch ? 1 : (idx === 0 ? 2 : 10 + idx));
+          return { type: "ispv", occ, rank };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.rank - b.rank || (b.occ.employees || 0) - (a.occ.employees || 0))
+        .slice(0, 7);
+
+      const nspMatches = nspList
+        .map(nsp => {
+          let idx = stripDiacritics(nsp.t).indexOf(normQuery);
+          if (idx === -1) {
+            for (const alt of nsp.a || []) {
+              idx = stripDiacritics(alt).indexOf(normQuery);
+              if (idx >= 0) break;
+            }
+          }
+          if (idx === -1) return null;
+          return { type: "nsp", nsp, parentOcc: data._byCode[nsp.i] || null, rank: idx };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 10);
+
+      const all = [...ispvMatches, ...nspMatches].slice(0, 15);
+      if (!all.length) {
+        resultsEl.innerHTML = '<div class="search-result-item"><span class="search-result-name">Nic nenalezeno — zkuste obecnější název profese</span></div>';
+        resultsEl.style.display = "block";
+        return;
+      }
+
+      resultsEl.innerHTML = all.map(m => {
+        if (m.type === "ispv") {
+          const o = m.occ;
+          const exp = computeExposure(o);
+          return `<div class="search-result-item" data-code="${esc(o.code)}">
+            <span class="search-result-name">${esc(o.name)} <small style="color:var(--text-muted)">(CZ-ISCO ${esc(o.code)})</small></span>
+            <span class="search-result-meta">
+              <span>${fmtNum(o.employees)} zam.</span>
+              <span class="search-result-exposure" style="background:${exposureColor(exp)};color:#fff">${exp != null ? exp.toFixed(1) : "?"}</span>
+            </span>
+          </div>`;
+        }
+        const n = m.nsp;
+        const p = m.parentOcc;
+        const exp = p ? computeExposure(p) : null;
+        return `<div class="search-result-item search-result-nsp" data-code="${esc(n.i)}" data-nsp-slug="${esc(n.s)}">
+          <span class="search-result-name">${esc(n.t)} <small style="color:var(--text-muted)">→ ${esc(p ? p.name : "skupina CZ-ISCO " + n.i)}</small></span>
+          <span class="search-result-meta">
+            <span style="font-size:0.65rem;color:var(--text-muted)">NSP</span>
+            <span class="search-result-exposure" style="background:${exp != null ? exposureColor(exp) : "#607d8b"};color:#fff">${exp != null ? exp.toFixed(1) : "~"}</span>
+          </span>
+        </div>`;
+      }).join("");
+      resultsEl.style.display = "block";
+    });
+
+    resultsEl.addEventListener("click", (e) => {
+      const item = e.target.closest(".search-result-item");
+      if (!item) return;
+      const code = item.dataset.code;
+      const slug = item.dataset.nspSlug;
+      resultsEl.style.display = "none";
+      inputEl.value = "";
+      onSelect({ code, slug });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#search-container")) resultsEl.style.display = "none";
+    });
+  }
+
+  // ── Sparkline SVG Helper ───────────────────────────────────────────
+  function renderSparklineHtml(history) {
+    if (!history || history.length < 2) {
+      return '<span class="detail-stat-sub">Časová řada nedostupná</span>';
+    }
+    const w = 180, h = 44, pad = 6;
+    const vals = history.map(d => d.f).filter(v => v != null);
+    const minV = Math.min(...vals) * 0.94;
+    const maxV = Math.max(...vals) * 1.06 || 1;
+    const xStep = (w - 2 * pad) / (history.length - 1);
+    const pts = history.map((d, i) => {
+      const x = pad + i * xStep;
+      const y = h - pad - ((d.f - minV) / (maxV - minV || 1)) * (h - 2 * pad);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const growing = history[history.length - 1].f >= history[0].f;
+    const stroke = growing ? "#4caf50" : "#ef5350";
+    const first = history[0], last = history[history.length - 1];
+    const yrLine = history.map(d => `${d.y}: ${d.f.toFixed(1)}k`).join(" · ");
+    return `
+      <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="Vývoj počtu míst">
+        <polyline fill="none" stroke="${stroke}" stroke-width="2.2" points="${pts.join(" ")}"/>
+        ${pts.map(p => {
+          const [cx, cy] = p.split(",");
+          return `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${stroke}"/>`;
+        }).join("")}
+      </svg>
+      <span class="detail-stat-sub" title="${esc(yrLine)}">${first.y}: ${first.f.toFixed(1)} tis. → ${last.y}: ${last.f.toFixed(1)} tis.</span>
+    `;
+  }
+
+  // ── Native <dialog> AI Prompt Modal (modern-web-guidance compliant) ─
+  function ensurePromptDialog() {
+    let dlg = document.getElementById("llm-prompt-dialog");
+    if (dlg) return dlg;
+
+    dlg = document.createElement("dialog");
+    dlg.id = "llm-prompt-dialog";
+    dlg.className = "prompt-dialog";
+    dlg.setAttribute("closedby", "any");
+    dlg.setAttribute("aria-labelledby", "llm-prompt-title");
+    dlg.innerHTML = `
+      <div class="prompt-dialog-header">
+        <h1 id="llm-prompt-title" class="prompt-dialog-title"></h1>
+        <form method="dialog">
+          <button type="submit" class="detail-close" aria-label="Zavřít">&times;</button>
+        </form>
+      </div>
+      <p class="prompt-dialog-hint">
+        Zkopírujte tento prompt a vložte ho do ChatGPT, Claude nebo Gemini pro osobní analýzu vaší konkrétní pozice.
+      </p>
+      <textarea id="llm-prompt-text" readonly class="prompt-dialog-textarea"></textarea>
+      <div class="prompt-dialog-actions">
+        <button type="button" id="llm-prompt-copy" class="btn-accent" autofocus>Kopírovat prompt</button>
+        <form method="dialog">
+          <button type="submit" class="btn-subtle">Zavřít</button>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(dlg);
+
+    dlg.querySelector("#llm-prompt-copy").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      copyTextSafe(dlg.querySelector("#llm-prompt-text").value).then(() => {
+        btn.textContent = "Zkopírováno!";
+        setTimeout(() => (btn.textContent = "Kopírovat prompt"), 2000);
+      });
+    });
+
+    // Safari fallback for closedby="any" (pointerdown + pointerup outside rect)
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dlg.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+      dlg.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e)) dlg.close(); });
+    }
+
+    return dlg;
+  }
+
+  function openPromptDialog(occupationName, nspItem, parentOcc) {
+    const dlg = ensurePromptDialog();
+    const exp = parentOcc ? computeExposure(parentOcc) : null;
+    const prompt = `Analyzuj mou konkrétní profesi „${occupationName}“ v českém prostředí pomocí frameworku Triáda AI adaptace.
+
+${nspItem && nspItem.c ? `Popis dle NSP.cz: ${nspItem.c}\nOdkaz: https://nsp.cz/jednotka-prace/${nspItem.s}\n` : ""}${parentOcc ? `Kontext kategorie CZ-ISCO ${parentOcc.code} („${parentOcc.name}“):
+- Tokenizovatelnost: ${parentOcc.tokenizovatelnost ?? "?"}/10
+- Testovatelnost: ${parentOcc.testovatelnost ?? "?"}/10
+- Tolerance k chybě: ${parentOcc.tolerance_k_chybe ?? "?"}/10
+- Celková AI expozice: ${exp ?? "?"}/10\n` : ""}
+Vyhodnoť prosím:
+1. Skóre 0–10 pro Tokenizovatelnost, Testovatelnost a Toleranci k chybě + krátké zdůvodnění.
+2. Které konkrétní rutinní činnosti AI pravděpodobně převezme.
+3. Kde mi AI pomůže ušetřit čas (augmentace) a jaké konkrétní nástroje si mám vyzkoušet.
+4. Jaké dovednosti rozvíjet a jaký udělat první krok během příštích 30 dnů.`;
+
+    dlg.querySelector("#llm-prompt-title").textContent = `Prompt pro AI vyhodnocení: ${occupationName}`;
+    dlg.querySelector("#llm-prompt-text").value = prompt;
+    dlg.showModal();
+  }
+
+  return {
+    DEFAULT_WEIGHTS,
+    ISCO_MAJOR_NAMES,
+    MAJOR_COLORS,
+    loadCoreData,
+    loadNsp,
+    loadUpskilling,
+    loadSynonyms,
+    stripDiacritics,
+    esc,
+    fmtNum,
+    fmtCZK,
+    fmtPct,
+    exposureColor,
+    barColor,
+    computeExposure,
+    getDynamicAttritionZone,
+    copyTextSafe,
+    debounce,
+    renderNav,
+    renderFooter,
+    mountSearch,
+    renderSparklineHtml,
+    openPromptDialog,
+  };
+})();

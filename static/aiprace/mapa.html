@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interaktivní mapa českého trhu práce — AI &amp; práce v ČR</title>
+  <meta name="description" content="Interaktivní treemap všech 323 českých profesí podle počtu zaměstnanců. Přepínejte obarvení podle AI expozice, trendu, mzdy i ILO 2025.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>Interaktivní mapa českého trhu práce (323 profesí)</h1>
+        <p class="subtitle">
+          Plocha každého obdélníku odpovídá počtu zaměstnanců v ČR. Kliknutím na libovolnou profesi otevřete jejího 5krokového průvodce.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <div id="stats-bar">
+    <div class="stat"><span class="stat-label">Celkem zaměstnanců</span><span class="stat-value" id="stat-total-employees">—</span></div>
+    <div class="stat"><span class="stat-label">Počet profesí</span><span class="stat-value" id="stat-occupations">—</span></div>
+    <div class="stat"><span class="stat-label">Vážený průměr expozice</span><span class="stat-value" id="stat-avg-exposure">—</span></div>
+    <div class="stat"><span class="stat-label">Období dat ISPV</span><span class="stat-value" id="stat-period">—</span></div>
+  </div>
+
+  <div id="controls">
+    <div class="controls-top-row">
+      <div class="color-mode-group">
+        <label for="color-mode-select" class="controls-label">Obarvit mapu podle:</label>
+        <select id="color-mode-select">
+          <option value="exposure">Expozice AI (Triáda)</option>
+          <option value="fte_cagr">Trend zaměstnanosti 2022–2025 (% ročně)</option>
+          <option value="age55_pct">Podíl pracovníků 55+ let (ČSÚ)</option>
+          <option value="median_salary">Medián mzdy (Kč)</option>
+          <option value="ilo_2025">ILO 2025 GenAI index</option>
+          <option value="ms_app">Microsoft Copilot — reálné využití (%)</option>
+          <option value="tokenizovatelnost">Osa 1: Tokenizovatelnost</option>
+          <option value="testovatelnost">Osa 2: Testovatelnost</option>
+          <option value="tolerance_k_chybe">Osa 3: Tolerance k chybě</option>
+        </select>
+      </div>
+      <div id="legend">
+        <span class="legend-label" id="legend-min">Nízké skóre (0)</span>
+        <div id="legend-gradient"></div>
+        <span class="legend-label" id="legend-max">Vysoké skóre (10)</span>
+      </div>
+    </div>
+
+    <div id="weights-panel">
+      <details class="weights-details">
+        <summary>Upravit váhy výpočtu Triády (pro analytiky)</summary>
+        <div class="weights-inner">
+          <div class="controls-header">
+            <h3>Váhy Triády AI adaptace</h3>
+            <button id="reset-weights" title="Obnovit výchozí váhy">↺ Reset</button>
+          </div>
+          <div class="slider-group">
+            <div class="slider-row"><label for="w-tok">Tokenizovatelnost</label><input type="range" id="w-tok" min="0" max="100" value="40"><span class="slider-value" id="w-tok-val">40%</span></div>
+            <div class="slider-row"><label for="w-tes">Testovatelnost</label><input type="range" id="w-tes" min="0" max="100" value="35"><span class="slider-value" id="w-tes-val">35%</span></div>
+            <div class="slider-row"><label for="w-tol">Tolerance k chybě</label><input type="range" id="w-tol" min="0" max="100" value="25"><span class="slider-value" id="w-tol-val">25%</span></div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div id="treemap-container">
+    <div id="treemap"></div>
+  </div>
+
+  <div id="tooltip" class="tooltip" style="display:none;">
+    <div class="tooltip-header"><strong id="tt-name"></strong><span id="tt-code" class="tt-code"></span></div>
+    <div class="tooltip-body">
+      <div class="tt-row"><span class="tt-label">Zaměstnanců:</span><span id="tt-employees" class="tt-value"></span></div>
+      <div class="tt-row"><span class="tt-label">Medián mzdy:</span><span id="tt-salary" class="tt-value"></span></div>
+      <div class="tt-row"><span class="tt-label">Podíl 55+ let:</span><span id="tt-age55" class="tt-value"></span></div>
+      <div class="tt-row"><span class="tt-label">Expozice AI:</span><span id="tt-exposure" class="tt-value"></span></div>
+      <p id="tt-reasoning" class="tt-reasoning"></p>
+    </div>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      Aiprace.renderNav("mapa");
+      Aiprace.renderFooter();
+
+      let data = null;
+      let weights = { ...Aiprace.DEFAULT_WEIGHTS };
+      let colorMode = "exposure";
+
+      const trendColor = d3.scaleDiverging().domain([-6, 0, 6]).interpolator(t => d3.interpolateRdYlGn(Math.max(0, Math.min(1, t))));
+      const salaryColor = d3.scaleSequential().domain([25000, 110000]).interpolator(t => d3.interpolateViridis(Math.max(0, Math.min(1, t))));
+      const ageColor = d3.scaleSequential().domain([6, 30]).interpolator(t => d3.interpolateYlOrRd(Math.max(0, Math.min(1, t))));
+
+      function getVal(o) {
+        if (colorMode === "exposure") return Aiprace.computeExposure(o, weights);
+        return o[colorMode];
+      }
+
+      function getColor(o) {
+        const v = getVal(o);
+        if (v == null) return "#3a3a5e";
+        if (colorMode === "fte_cagr") return trendColor(v);
+        if (colorMode === "median_salary") return salaryColor(v);
+        if (colorMode === "age55_pct") return ageColor(v);
+        if (colorMode === "ms_app") return Aiprace.exposureColor(v / 4.5);
+        return Aiprace.exposureColor(v);
+      }
+
+      function getSub(o) {
+        const v = getVal(o);
+        const emp = Aiprace.fmtNum(o.employees);
+        if (v == null) return emp;
+        if (colorMode === "fte_cagr") return `${Aiprace.fmtPct(v, true)}/rok · ${emp}`;
+        if (colorMode === "age55_pct") return `55+: ${v.toFixed(0)} % · ${emp}`;
+        if (colorMode === "median_salary") return `${Math.round(v / 1000)} tis. Kč · ${emp}`;
+        if (colorMode === "ms_app") return `${v.toFixed(0)} % · ${emp}`;
+        return `${Number(v).toFixed(1).replace(".", ",")}/10 · ${emp}`;
+      }
+
+      function updateLegend() {
+        const minEl = document.getElementById("legend-min");
+        const maxEl = document.getElementById("legend-max");
+        const grad = document.getElementById("legend-gradient");
+        document.getElementById("weights-panel").classList.toggle("weights-muted", colorMode !== "exposure");
+
+        if (colorMode === "fte_cagr") {
+          minEl.textContent = "Pokles (−6 %/rok)"; maxEl.textContent = "Růst (+6 %/rok)";
+          grad.style.background = "linear-gradient(90deg, #b71c1c, #f9a825, #2e7d32)";
+        } else if (colorMode === "age55_pct") {
+          minEl.textContent = "Mladší (6 %)"; maxEl.textContent = "Starší 55+ (30 %)";
+          grad.style.background = "linear-gradient(90deg, #ffffb2, #fecc5c, #fd8d3c, #e31a1c)";
+        } else if (colorMode === "median_salary") {
+          minEl.textContent = "25 tis. Kč"; maxEl.textContent = "110+ tis. Kč";
+          grad.style.background = "linear-gradient(90deg, #440154, #3b528b, #21918c, #5ec962, #fde725)";
+        } else {
+          minEl.textContent = "Nízké (0)"; maxEl.textContent = "Vysoké (10)";
+          grad.style.background = "linear-gradient(90deg, #2e7d32, #689f38, #f9a825, #ef6c00, #c62828)";
+        }
+      }
+
+      function updateStats() {
+        document.getElementById("stat-total-employees").textContent = Aiprace.fmtNum(data.metadata.total_employees);
+        document.getElementById("stat-occupations").textContent = data.metadata.total_occupations;
+        document.getElementById("stat-period").textContent = data.metadata.ispv_period || "—";
+        let fte = 0, sum = 0;
+        for (const o of data.occupations) {
+          const e = Aiprace.computeExposure(o, weights);
+          if (e != null) { sum += e * o.fte_thous; fte += o.fte_thous; }
+        }
+        document.getElementById("stat-avg-exposure").textContent = fte > 0 ? `${(sum / fte).toFixed(1).replace(".", ",")}/10` : "—";
+      }
+
+      function renderTreemap() {
+        const container = document.getElementById("treemap");
+        container.innerHTML = "";
+        const width = container.clientWidth;
+        const height = Math.max(600, Math.min(780, window.innerHeight - 240));
+        container.style.height = height + "px";
+
+        const root = d3.hierarchy(data.hierarchy).sum(d => d.employees || 0).sort((a, b) => (b.value || 0) - (a.value || 0));
+        d3.treemap().size([width, height]).padding(1).paddingTop(18).paddingInner(1).round(true).tile(d3.treemapSquarify.ratio(1.5))(root);
+
+        for (const group of root.children || []) {
+          const label = document.createElement("div");
+          label.className = "treemap-group-label";
+          label.style.left = group.x0 + "px"; label.style.top = group.y0 + "px";
+          label.style.width = (group.x1 - group.x0) + "px";
+          label.textContent = group.data.name;
+          container.appendChild(label);
+        }
+
+        const tt = document.getElementById("tooltip");
+        for (const leaf of root.leaves()) {
+          const o = data._byCode[leaf.data.code] || leaf.data;
+          const w = leaf.x1 - leaf.x0, h = leaf.y1 - leaf.y0;
+          if (w < 2 || h < 2) continue;
+
+          const cell = document.createElement("div");
+          cell.className = "treemap-cell";
+          cell.style.left = leaf.x0 + "px"; cell.style.top = leaf.y0 + "px";
+          cell.style.width = w + "px"; cell.style.height = h + "px";
+          cell.style.backgroundColor = getColor(o);
+          cell.dataset.code = o.code;
+
+          if (w > 42 && h > 18) {
+            const l = document.createElement("div");
+            l.className = "treemap-cell-label"; l.textContent = o.name;
+            cell.appendChild(l);
+            if (w > 64 && h > 34) {
+              const s = document.createElement("div");
+              s.className = "treemap-cell-sub"; s.textContent = getSub(o);
+              cell.appendChild(s);
+            }
+          }
+
+          cell.addEventListener("mouseenter", (e) => {
+            tt.style.display = "block";
+            document.getElementById("tt-name").textContent = o.name;
+            document.getElementById("tt-code").textContent = `CZ-ISCO ${o.code}`;
+            document.getElementById("tt-employees").textContent = Aiprace.fmtNum(o.employees);
+            document.getElementById("tt-salary").textContent = Aiprace.fmtCZK(o.median_salary);
+            document.getElementById("tt-age55").textContent = Aiprace.fmtPct(o.age55_pct);
+            document.getElementById("tt-exposure").textContent = `${Aiprace.computeExposure(o, weights)}/10`;
+            document.getElementById("tt-reasoning").textContent = o.verdikt || "";
+            tt.style.left = Math.min(window.innerWidth - 310, e.clientX + 12) + "px";
+            tt.style.top = Math.min(window.innerHeight - 200, e.clientY + 12) + "px";
+          });
+          cell.addEventListener("mousemove", (e) => {
+            tt.style.left = Math.min(window.innerWidth - 310, e.clientX + 12) + "px";
+            tt.style.top = Math.min(window.innerHeight - 200, e.clientY + 12) + "px";
+          });
+          cell.addEventListener("mouseleave", () => { tt.style.display = "none"; });
+          cell.addEventListener("click", () => { window.location.href = `pruvodce.html?isco=${encodeURIComponent(o.code)}`; });
+          container.appendChild(cell);
+        }
+      }
+
+      function updateColors() {
+        for (const cell of document.querySelectorAll(".treemap-cell")) {
+          const o = data._byCode[cell.dataset.code];
+          if (!o) continue;
+          cell.style.backgroundColor = getColor(o);
+          const sub = cell.querySelector(".treemap-cell-sub");
+          if (sub) sub.textContent = getSub(o);
+        }
+      }
+
+      document.getElementById("color-mode-select").addEventListener("change", (e) => {
+        colorMode = e.target.value;
+        updateLegend();
+        updateColors();
+      });
+
+      const sTok = document.getElementById("w-tok"), sTes = document.getElementById("w-tes"), sTol = document.getElementById("w-tol");
+      function onWeights() {
+        const sum = (+sTok.value + +sTes.value + +sTol.value) || 1;
+        weights = { tok: +sTok.value / sum, tes: +sTes.value / sum, tol: +sTol.value / sum };
+        document.getElementById("w-tok-val").textContent = Math.round(weights.tok * 100) + "%";
+        document.getElementById("w-tes-val").textContent = Math.round(weights.tes * 100) + "%";
+        document.getElementById("w-tol-val").textContent = Math.round(weights.tol * 100) + "%";
+        updateColors();
+        updateStats();
+      }
+      sTok.addEventListener("input", onWeights); sTes.addEventListener("input", onWeights); sTol.addEventListener("input", onWeights);
+      document.getElementById("reset-weights").addEventListener("click", () => { sTok.value = 40; sTes.value = 35; sTol.value = 25; onWeights(); });
+
+      Aiprace.loadCoreData().then(d => {
+        data = d;
+        updateLegend();
+        updateStats();
+        renderTreemap();
+        window.addEventListener("resize", Aiprace.debounce(renderTreemap, 250));
+      });
+    })();
+  </script>
+</body>
+</html>

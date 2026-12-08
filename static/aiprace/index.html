@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jak AI vstoupí do vaší profese — Průvodce českým trhem práce</title>
+  <meta name="description" content="Zjistěte, jak umělá inteligence ovlivní vaši profesi v ČR, co převezme, kde vám pomůže, zda ji vyrovnají odchody do důchodu či cizinci a jak se rekvalifikovat.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>Jak AI vstoupí do vaší profese</h1>
+        <p class="subtitle">
+          Zadejte, co děláte. Provedeme vás pěti kroky: jak náchylná je vaše pozice na AI,
+          které kompetence zůstávají lidem, zda změnu vyrovnají odchody do důchodu či zahraniční pracovníci a jak se připravit.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Primary Hero Search -> opens 5-step pruvodce.html -->
+  <section id="hero-search-section">
+    <div class="hero-search-box">
+      <label for="search-input" class="hero-search-label">Najděte svou profesi a otevřete osobního průvodce</label>
+      <p class="hero-search-hint">Napište, co děláte — třeba účetní, skladník, učitelka, zdravotní sestra nebo automechanik. Najdete tu přes 1 800 konkrétních povolání, klidně bez diakritiky nebo hovorově.</p>
+      <div id="search-container">
+        <input type="text" id="search-input" placeholder="Např. účetní, učitelka, zdravotní sestra, ajťák, řidič kamionu, prodavačka..." autocomplete="off">
+        <div id="search-results" role="listbox"></div>
+      </div>
+      <div class="quick-picks" aria-label="Oblíbené profese">
+        <span class="quick-picks-label">Rychlý výběr:</span>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=2512">Vývojáři softwaru</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=3313">Účetní</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=2221">Zdravotní sestry</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=2341">Učitelé na ZŠ</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=5223">Prodavači</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=8332">Řidiči kamionů</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=4110">Administrativa</a>
+      </div>
+      <div class="what-you-get" aria-label="Co u své profese zjistíte">
+        <div class="wyg-item wyg-impact">
+          <strong>Kde se vaší práce AI dotkne</strong>
+          <span>Které rutinní úkoly AI převezme, kde vám ušetří čas a jak se v ČR mění počet míst a mzdy (2022–2025).</span>
+        </div>
+        <div class="wyg-item wyg-safe">
+          <strong>Které kompetence zatím nezasahuje</strong>
+          <span>Lidský úsudek, odpovědnost, empatie či řemeslná zručnost — i to, zda profesi mění odchody do důchodu či cizinci.</span>
+        </div>
+        <div class="wyg-item wyg-action">
+          <strong>Co s tím můžete dělat vy</strong>
+          <span>Konkrétní AI nástroje pro váš obor, plán na prvních 30 dní, odolnější příbuzné profese i dotované kurzy státu.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Author Medallion (Patrick Zandl) -->
+  <section id="author-medallion-section" aria-label="Slovo autora">
+    <div class="author-medallion">
+      <img src="patrick-avatar.jpg" alt="Patrick Zandl" class="author-avatar" width="88" height="88" loading="eager">
+      <div>
+        <p class="author-quote">
+          „AI vstupuje do našeho světa a bude obrovskou změnou i na pracovním trhu. Naši politici ji zatím nevnímají a tak cesty, jak se s touto změnou vypořádat, musíme hledat sami. K tomu se vám snažím pomoci i tímto webem. Řeknu vám, jak vaše povolání ohrožuje AI, kde vás bude nahrazovat, podporovat a co s tím můžete dělat, například sebevzděláváním.“
+        </p>
+        <p class="author-signature">
+          <strong>Patrick Zandl</strong> · Zandl AI Therapy Company
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Navigation Hub Cards to Dedicated Subpages -->
+  <section id="hub-section">
+    <h2>Vyberte si sekci podle toho, co hledáte</h2>
+    <p class="section-subtitle">Každé téma má vlastní přehlednou stránku s živými daty pro Českou republiku.</p>
+
+    <div class="hub-cards-grid">
+      <a href="pruvodce.html?isco=3313" class="hub-card">
+        <div>
+          <div class="hub-card-eyebrow">Pro zaměstnance · 5 kroků</div>
+          <h3>Průvodce vaší pracovní pozicí</h3>
+          <p>Krok za krokem pro vaši profesi: náchylnost na AI, co se změní, odchody do důchodu vs. cizinci, rekvalifikace, 30denní plán a kam se dá přejít.</p>
+        </div>
+        <div class="hub-card-footer">
+          <span class="hub-card-stat" id="hub-stat-guide">323 skupin · 1 804 pozic</span>
+          <span class="hub-card-cta">Otevřít průvodce →</span>
+        </div>
+      </a>
+
+      <a href="duchody.html" class="hub-card">
+        <div>
+          <div class="hub-card-eyebrow">Demografie &amp; cizinci · ČSÚ + ÚP ČR</div>
+          <h3>Tichá automatizace a odchody do důchodu</h3>
+          <p>Kde firmy pravděpodobně nebudou propouštět, ale přestanou nahrazovat odchody do důchodu — a kde naopak chybí lidé a firmy spoléhají na zahraniční pracovníky.</p>
+        </div>
+        <div class="hub-card-footer">
+          <span class="hub-card-stat" id="hub-stat-attrition">Načítání dat…</span>
+          <span class="hub-card-cta">Zobrazit zóny →</span>
+        </div>
+      </a>
+
+      <a href="trendy.html" class="hub-card">
+        <div>
+          <div class="hub-card-eyebrow">Realita ČR · ISPV 2022–2025</div>
+          <h3>Kde míst přibývá a kde ubývá — a proč</h3>
+          <p>Žebříčky největších 3letých nárůstů a poklesů v ČR s rozlišením příčiny (AI, důchody, přetlak na ÚP, OSVČ) + mapa vztahu mezd a AI expozice.</p>
+        </div>
+        <div class="hub-card-footer">
+          <span class="hub-card-stat" id="hub-stat-trends">Řada 2022–2025</span>
+          <span class="hub-card-cta">Prozkoumat trendy →</span>
+        </div>
+      </a>
+
+      <a href="mapa.html" class="hub-card">
+        <div>
+          <div class="hub-card-eyebrow">Celý trh práce · Interaktivní Treemap</div>
+          <h3>Interaktivní mapa všech 323 profesí</h3>
+          <p>Velká barevná mapa české ekonomiky podle počtu zaměstnanců. Přepínejte obarvení podle AI expozice, mezd, trendu i ILO 2025 a upravte si vlastní váhy Triády.</p>
+        </div>
+        <div class="hub-card-footer">
+          <span class="hub-card-stat" id="hub-stat-map">Načítání dat…</span>
+          <span class="hub-card-cta">Otevřít mapu →</span>
+        </div>
+      </a>
+
+      <a href="obory.html" class="hub-card">
+        <div>
+          <div class="hub-card-eyebrow">Analýza &amp; zdroje · Pro HR a média</div>
+          <h3>Přehled oborů, skupiny rizika a metodika</h3>
+          <p>Kolik lidí a miliard Kč na mzdách spadá do jednotlivých skupin expozice, srovnání hlavních oborů a detailní vysvětlení metodiky Triáda AI adaptace.</p>
+        </div>
+        <div class="hub-card-footer">
+          <span class="hub-card-stat" id="hub-stat-sectors">ISPV · ČSÚ · Eurostat · ILO</span>
+          <span class="hub-card-cta">Zobrazit přehled →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- Compact Explanation -->
+  <section id="context">
+    <div class="context-inner">
+      <h2>Proč a jak AI mění pracovní trh</h2>
+      <div class="context-grid">
+        <div class="context-card">
+          <h3>Přijdu kvůli AI o práci?</h3>
+          <p>Většina profesí nezmizí, ale promění se jejich náplň. Reálná data z praxe (Anthropic Economic Index) ukazují, že přes 60 % dnešního využití AI je <strong>pomocník při práci</strong>, nikoli plná náhrada člověka.</p>
+        </div>
+        <div class="context-card">
+          <h3>Které práce se změní nejdřív?</h3>
+          <p>Nejrychleji se mění práce u počítače, kde jde výstup AI levně ověřit a případná chyba neohrožuje zdraví či velké hodnoty. Řemesla, péče o lidi a pozice s vysokou odpovědností jsou výrazně odolnější.</p>
+        </div>
+        <div class="context-card">
+          <h3>Důchody a cizinci jako tlumič</h3>
+          <p>V mnoha oborech odchází silné ročníky 55+ do důchodu. U administrativy to umožní „tichou automatizaci“ bez propouštění; u řidičů, výroby či zdravotnictví naopak AI lidi nenahradí.</p>
+        </div>
+        <div class="context-card">
+          <h3>Co s tím mohu udělat já?</h3>
+          <p>V průvodci u každé profese najdete konkrétní AI nástroje k vyzkoušení, dovednosti, ve kterých AI člověka nenahradí, 30denní plán a odkaz na dotované kurzy <strong>MPSV „Jsem v kurzu“</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      // Backward compatibility: redirect old ?isco= or ?nsp= links to pruvodce.html
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("isco") || params.get("nsp")) {
+        window.location.replace("pruvodce.html" + window.location.search);
+        return;
+      }
+
+      Aiprace.renderNav("home");
+      Aiprace.renderFooter();
+
+      Aiprace.loadCoreData().then(data => {
+        const input = document.getElementById("search-input");
+        const results = document.getElementById("search-results");
+        Aiprace.mountSearch(input, results, data, ({ code, slug }) => {
+          if (slug) {
+            window.location.href = `pruvodce.html?nsp=${encodeURIComponent(slug)}`;
+          } else if (code) {
+            window.location.href = `pruvodce.html?isco=${encodeURIComponent(code)}`;
+          }
+        });
+
+        // Populate live Hub Card stats
+        const occs = data.occupations;
+        const ticha = occs.filter(o => Aiprace.getDynamicAttritionZone(o) === "ticha_automatizace");
+        const tichaEmp = ticha.reduce((s, o) => s + (o.employees || 0), 0);
+        const totalZk = occs.reduce((s, o) => s + (o.up_vpm_zk || 0), 0);
+
+        document.getElementById("hub-stat-attrition").textContent =
+          `${Aiprace.fmtNum(tichaEmp)} lidí v tiché automatizaci · ${Aiprace.fmtNum(totalZk)} míst pro cizince`;
+        document.getElementById("hub-stat-map").textContent =
+          `${data.metadata.total_occupations} profesí · ${Aiprace.fmtNum(data.metadata.total_employees)} lidí`;
+        document.getElementById("hub-stat-trends").textContent =
+          `ISPV ${data.metadata.trend_range || "2022–2025"} · 323 profesí`;
+      });
+    })();
+  </script>
+</body>
+</html>

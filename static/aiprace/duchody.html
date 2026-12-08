@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tichá automatizace, důchody a cizinci — AI &amp; práce v ČR</title>
+  <meta name="description" content="Kde v ČR firmy přestanou nahrazovat odchody do důchodu díky AI, kde hrozí nedostatek lidí a které profese dnes stojí na zahraničních pracovnících.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>Tichá automatizace, odchody do důchodu a zahraniční pracovníci</h1>
+        <p class="subtitle">
+          Spojení AI expozice s věkovou strukturou pracovníků (ČSÚ Sčítání 2021, podíl 55+ let) a strukturou volných míst pro cizince (Úřad práce ČR, 11/2026).
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <section id="attrition-section" style="margin-top:0.5rem;">
+    <div class="section-header-row">
+      <div>
+        <h2>Tři scénáře pro český trh práce</h2>
+        <p class="section-subtitle">Klikněte na scénář nebo na konkrétní profesi pro otevření 5krokového průvodce.</p>
+      </div>
+      <div class="scatter-mode-tabs" id="attrition-tabs" role="tablist">
+        <button type="button" class="scatter-tab active" data-zone="ticha_automatizace">Tichá automatizace</button>
+        <button type="button" class="scatter-tab" data-zone="mlady_ai_obor">Mladé AI obory</button>
+        <button type="button" class="scatter-tab" data-zone="demograficky_nedostatek">Důchody bez AI</button>
+      </div>
+    </div>
+    <div id="attrition-cards" class="attrition-cards"></div>
+    <div id="attrition-table-wrap" class="attrition-table-wrap"></div>
+  </section>
+
+  <!-- Foreign Workers / Employee Cards Spotlight -->
+  <section id="trends-section" style="margin-top:2.2rem;">
+    <div class="section-header-row">
+      <div>
+        <h2>Kde dnes český trh stojí na zahraničních pracovnících (zaměstnanecké karty ÚP ČR)</h2>
+        <p class="section-subtitle">K 30. 11. 2026 tvoří 67 % všech volných míst na ÚP ČR pozice se zaměstnaneckou kartou pro cizince. U většiny těchto profesí má AI nízký až střední dopad — chybějící lidi bude obtížné nahradit jen softwarem.</p>
+      </div>
+    </div>
+    <div id="foreign-table-wrap" class="attrition-table-wrap" style="margin-top:1rem;"></div>
+  </section>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      Aiprace.renderNav("duchody");
+      Aiprace.renderFooter();
+
+      let zone = "ticha_automatizace";
+      let data = null;
+
+      function renderAttrition() {
+        const groups = { ticha_automatizace: [], mlady_ai_obor: [], demograficky_nedostatek: [] };
+        for (const o of data.occupations) {
+          const z = Aiprace.getDynamicAttritionZone(o);
+          if (groups[z]) groups[z].push(o);
+        }
+        const sumEmp = (a) => a.reduce((s, o) => s + (o.employees || 0), 0);
+        const sumRet = (a) => a.reduce((s, o) => s + Math.round((o.employees || 0) * (o.age55_pct || 0) / 100), 0);
+
+        const defs = [
+          {
+            key: "ticha_automatizace", cls: "attrition-card-ticha",
+            title: "Tichá automatizace (AI 6+ & 55+ ≥ 15 %)",
+            desc: `Firmy zřejmě nebudou hromadně propouštět, ale přestanou nahrazovat odchody do důchodu (~${Aiprace.fmtNum(sumRet(groups.ticha_automatizace))} lidí 55+ v ${groups.ticha_automatizace.length} profesích).`,
+          },
+          {
+            key: "mlady_ai_obor", cls: "attrition-card-mlady",
+            title: "Mladé AI obory (AI 6+ & 55+ < 15 %)",
+            desc: `Vysoký vliv AI, ale málo odchodů do důchodu (~${Aiprace.fmtNum(sumRet(groups.mlady_ai_obor))} lidí 55+ ve ${groups.mlady_ai_obor.length} profesích). Změnu musí pokrýt rekvalifikace.`,
+          },
+          {
+            key: "demograficky_nedostatek", cls: "attrition-card-demo",
+            title: "Vlna důchodů bez AI (AI < 5,5 & 55+ ≥ 17 %)",
+            desc: `Silné ročníky odcházejí (~${Aiprace.fmtNum(sumRet(groups.demograficky_nedostatek))} lidí 55+ ve ${groups.demograficky_nedostatek.length} profesích), ale AI tyto práce nenahradí — hrozí nedostatek lidí.`,
+          },
+        ];
+
+        const cardsEl = document.getElementById("attrition-cards");
+        cardsEl.innerHTML = defs.map(d => `
+          <div class="attrition-card ${d.cls} ${zone === d.key ? "active" : ""}" data-zone="${d.key}">
+            <div class="attrition-card-title">${Aiprace.esc(d.title)}</div>
+            <span class="attrition-card-num">${Aiprace.fmtNum(sumEmp(groups[d.key]))} lidí</span>
+            <p class="attrition-card-desc">${Aiprace.esc(d.desc)}</p>
+          </div>
+        `).join("");
+
+        cardsEl.querySelectorAll(".attrition-card").forEach(c => {
+          c.addEventListener("click", () => {
+            zone = c.dataset.zone;
+            document.querySelectorAll("#attrition-tabs .scatter-tab").forEach(b => b.classList.toggle("active", b.dataset.zone === zone));
+            renderAttrition();
+          });
+        });
+
+        const list = [...(groups[zone] || [])].sort((a, b) => (b.employees || 0) - (a.employees || 0)).slice(0, 20);
+        const tableEl = document.getElementById("attrition-table-wrap");
+        tableEl.innerHTML = `
+          <table class="attrition-table">
+            <thead><tr>
+              <th>Profese (otevře 5krokového průvodce)</th>
+              <th class="num">Zaměstnanců</th>
+              <th class="num">Podíl 55+</th>
+              <th class="num">Odhad lidí 55+</th>
+              <th class="num">AI expozice</th>
+              <th class="num">Změna 2022→2025</th>
+            </tr></thead>
+            <tbody>
+              ${list.map(o => {
+                const exp = Aiprace.computeExposure(o);
+                const ret = Math.round((o.employees || 0) * (o.age55_pct || 0) / 100);
+                const diffStr = o.has_full_22_25 && o.fte_diff_22_25 != null
+                  ? `${o.fte_diff_22_25 > 0 ? "+" : ""}${Math.round(o.fte_diff_22_25).toLocaleString("cs-CZ")}` : "—";
+                const diffColor = o.fte_diff_22_25 != null ? (o.fte_diff_22_25 >= 0 ? "var(--green)" : "var(--red)") : "";
+                return `<tr data-code="${Aiprace.esc(o.code)}">
+                  <td><strong>${Aiprace.esc(o.name)}</strong> <small style="color:var(--text-muted)">(${Aiprace.esc(o.code)})</small></td>
+                  <td class="num">${Aiprace.fmtNum(o.employees)}</td>
+                  <td class="num">${Aiprace.fmtPct(o.age55_pct)}</td>
+                  <td class="num">~${Aiprace.fmtNum(ret)}</td>
+                  <td class="num" style="color:${Aiprace.exposureColor(exp)};font-weight:700">${exp.toFixed(1).replace(".", ",")}/10</td>
+                  <td class="num" style="color:${diffColor}">${diffStr}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+
+        tableEl.querySelectorAll("tbody tr").forEach(tr => {
+          tr.addEventListener("click", () => {
+            window.location.href = `pruvodce.html?isco=${encodeURIComponent(tr.dataset.code)}`;
+          });
+        });
+      }
+
+      function renderForeignTable() {
+        const list = [...data.occupations]
+          .filter(o => (o.up_vpm_zk || 0) >= 300)
+          .sort((a, b) => (b.up_vpm_zk || 0) - (a.up_vpm_zk || 0))
+          .slice(0, 15);
+
+        const el = document.getElementById("foreign-table-wrap");
+        el.innerHTML = `
+          <table class="attrition-table">
+            <thead><tr>
+              <th>Profese</th>
+              <th class="num">Místa pro cizince (ZK)</th>
+              <th class="num">Domácí volná místa</th>
+              <th class="num">Uchazeči na ÚP</th>
+              <th class="num">Podíl 55+</th>
+              <th class="num">AI expozice</th>
+            </tr></thead>
+            <tbody>
+              ${list.map(o => {
+                const exp = Aiprace.computeExposure(o);
+                return `<tr data-code="${Aiprace.esc(o.code)}">
+                  <td><strong>${Aiprace.esc(o.name)}</strong> <small style="color:var(--text-muted)">(${Aiprace.esc(o.code)})</small></td>
+                  <td class="num" style="color:var(--accent);font-weight:700">${Aiprace.fmtNum(o.up_vpm_zk)}</td>
+                  <td class="num">${Aiprace.fmtNum(o.up_vpm_dom)}</td>
+                  <td class="num">${Aiprace.fmtNum(o.up_uoz)}</td>
+                  <td class="num">${Aiprace.fmtPct(o.age55_pct)}</td>
+                  <td class="num" style="color:${Aiprace.exposureColor(exp)};font-weight:700">${exp.toFixed(1).replace(".", ",")}/10</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+
+        el.querySelectorAll("tbody tr").forEach(tr => {
+          tr.addEventListener("click", () => {
+            window.location.href = `pruvodce.html?isco=${encodeURIComponent(tr.dataset.code)}`;
+          });
+        });
+      }
+
+      document.querySelectorAll("#attrition-tabs .scatter-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          zone = btn.dataset.zone;
+          document.querySelectorAll("#attrition-tabs .scatter-tab").forEach(b => b.classList.toggle("active", b === btn));
+          renderAttrition();
+        });
+      });
+
+      Aiprace.loadCoreData().then(d => {
+        data = d;
+        renderAttrition();
+        renderForeignTable();
+      });
+    })();
+  </script>
+</body>
+</html>

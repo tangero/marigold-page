@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kde v Česku míst přibývá a ubývá (2022–2025) — AI &amp; práce v ČR</title>
+  <meta name="description" content="Skutečné 3leté nárůsty a poklesy pracovních míst v ČR podle ISPV 2022–2025 s diagnózou příčin a mapou vztahu mezd a AI expozice.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>Kde v Česku pracovních míst přibývá a kde ubývá — a proč</h1>
+        <p class="subtitle">
+          Skutečná 3letá změna počtu zaměstnanců (ISPV 2022→2025, pouze profese s ≥ 3 000 lidmi a spolehlivým odhadem) propojená s ČSÚ, Úřadem práce ČR a Eurostatem.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <section id="trends-section" style="margin-top:0.5rem;">
+    <div class="section-header-row">
+      <div>
+        <h2>Žebříčky největších změn (2022 → 2025)</h2>
+        <p class="section-subtitle">Kliknutím na libovolný řádek otevřete 5krokového průvodce pro danou profesi.</p>
+      </div>
+      <div class="trends-controls">
+        <div class="scatter-mode-tabs" id="trends-metric-tabs">
+          <button type="button" class="scatter-tab active" data-metric="abs">Počet lidí</button>
+          <button type="button" class="scatter-tab" data-metric="pct">Změna v %</button>
+        </div>
+        <select id="trends-ai-filter" aria-label="Filtrovat podle AI expozice">
+          <option value="all">Všechny profese</option>
+          <option value="high">Jen vysoká AI expozice (6+)</option>
+          <option value="low">Jen odolné profese (&lt; 4,5)</option>
+        </select>
+      </div>
+    </div>
+    <div class="trends-grid">
+      <div class="trends-col">
+        <h3 class="trends-col-title trends-up">Největší nárůsty (2022 → 2025)</h3>
+        <div id="trends-growing"></div>
+      </div>
+      <div class="trends-col">
+        <h3 class="trends-col-title trends-down">Největší poklesy (2022 → 2025)</h3>
+        <div id="trends-shrinking"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="scatter-section" style="margin-top:2.2rem;">
+    <div class="section-header-row">
+      <div>
+        <h2>Mapa vztahů: Mzda, trend trhu práce a expozice AI</h2>
+        <p class="section-subtitle">Velikost bubliny odpovídá počtu zaměstnanců. Kliknutím na bublinu otevřete průvodce profese.</p>
+      </div>
+      <div class="scatter-mode-tabs" id="scatter-tabs" role="tablist">
+        <button type="button" class="scatter-tab active" data-mode="salary">Mzda × Expozice AI</button>
+        <button type="button" class="scatter-tab" data-mode="trend">Trend míst 2022–2025 × Expozice AI</button>
+      </div>
+    </div>
+    <div id="scatter-legend"></div>
+    <div id="scatter-chart"></div>
+  </section>
+
+  <div id="tooltip" class="tooltip" style="display:none;">
+    <div class="tooltip-header"><strong id="tt-name"></strong><span id="tt-code" class="tt-code"></span></div>
+    <div class="tooltip-body">
+      <div class="tt-row"><span class="tt-label">Zaměstnanců:</span><span id="tt-employees" class="tt-value"></span></div>
+      <div class="tt-row"><span class="tt-label">Medián mzdy:</span><span id="tt-salary" class="tt-value"></span></div>
+      <div class="tt-row"><span class="tt-label">Expozice AI:</span><span id="tt-exposure" class="tt-value"></span></div>
+    </div>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      Aiprace.renderNav("trendy");
+      Aiprace.renderFooter();
+
+      let data = null;
+      let trendsMetric = "abs";
+      let trendsAiFilter = "all";
+      let scatterMode = "salary";
+      let hiddenMajors = new Set();
+
+      function causeBadgeHtml(occ) {
+        const map = {
+          ticha_automatizace: ["Tichá automatizace (AI + 55+)", "cause-ticha"],
+          demografie_nedostatek: ["Odchody do důchodu / nedostatek lidí", "cause-demo"],
+          pretlak_uchazecu: ["Přetlak uchazečů na ÚP ČR", "cause-pretlak"],
+          tlak_ai_automatizace: ["Vysoký vliv AI", "cause-ticha"],
+          rust_navzdory_ai: ["Růst navzdory AI expozici", "cause-demo"],
+          rust_poptavky: ["Rostoucí poptávka v ČR", "cause-demo"],
+          strukturalni_pokles: ["Strukturální pokles", ""],
+        };
+        const [lbl, cls] = map[occ.trend_cause] || ["", ""];
+        const parts = [];
+        if (lbl) parts.push(`<span class="cause-pill ${cls}">${Aiprace.esc(lbl)}</span>`);
+        if (occ.osvc_pct >= 20) parts.push(`<span class="cause-pill cause-osvc">OSVČ ${Math.round(occ.osvc_pct)} %</span>`);
+        const exp = Aiprace.computeExposure(occ);
+        if (exp != null) parts.push(`<span class="cause-pill" style="color:${Aiprace.exposureColor(exp)}">AI ${exp.toFixed(1).replace(".", ",")}/10</span>`);
+        return parts.join("");
+      }
+
+      function renderTrends() {
+        let eligible = data.occupations.filter(o =>
+          o.has_full_22_25 && o.fte_diff_22_25 != null && o.employees >= 3000 &&
+          o.ispv_quality !== "C" && o.ispv_quality !== "(A)"
+        );
+        if (trendsAiFilter === "high") eligible = eligible.filter(o => (Aiprace.computeExposure(o) ?? 0) >= 6.0);
+        else if (trendsAiFilter === "low") eligible = eligible.filter(o => (Aiprace.computeExposure(o) ?? 10) < 4.5);
+
+        const valOf = (o) => (trendsMetric === "abs" ? o.fte_diff_22_25 : o.fte_pct_22_25);
+        const growing = eligible.filter(o => valOf(o) > 0).sort((a, b) => valOf(b) - valOf(a)).slice(0, 10);
+        const shrinking = eligible.filter(o => valOf(o) < 0).sort((a, b) => valOf(a) - valOf(b)).slice(0, 10);
+
+        const renderList = (el, items, isUp) => {
+          if (!items.length) { el.innerHTML = '<p class="detail-stat-sub">Žádné profese pro zvolený filtr.</p>'; return; }
+          const maxAbs = Math.max(...items.map(o => Math.abs(valOf(o))), 1);
+          el.innerHTML = items.map(o => {
+            const v = valOf(o);
+            const pctW = Math.max(4, Math.round((Math.abs(v) / maxAbs) * 100));
+            const valText = trendsMetric === "abs"
+              ? `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("cs-CZ")} lidí (${Aiprace.fmtPct(o.fte_pct_22_25, true)})`
+              : `${Aiprace.fmtPct(v, true)} (${o.fte_diff_22_25 > 0 ? "+" : ""}${Math.round(o.fte_diff_22_25).toLocaleString("cs-CZ")})`;
+            const color = isUp ? "var(--green)" : "var(--red)";
+            return `<div class="trend-row" data-code="${Aiprace.esc(o.code)}">
+              <div class="trend-row-top">
+                <span class="trend-row-name">${Aiprace.esc(o.name)}</span>
+                <span class="trend-row-val" style="color:${color}">${valText}</span>
+              </div>
+              <div class="trend-bar-track"><div class="trend-bar-fill" style="width:${pctW}%;background:${color}"></div></div>
+              <div class="trend-row-tags">${causeBadgeHtml(o)}</div>
+            </div>`;
+          }).join("");
+          el.querySelectorAll(".trend-row").forEach(row => {
+            row.addEventListener("click", () => {
+              window.location.href = `pruvodce.html?isco=${encodeURIComponent(row.dataset.code)}`;
+            });
+          });
+        };
+
+        renderList(document.getElementById("trends-growing"), growing, true);
+        renderList(document.getElementById("trends-shrinking"), shrinking, false);
+      }
+
+      function renderScatter() {
+        const container = document.getElementById("scatter-chart");
+        container.innerHTML = "";
+        const width = Math.max(320, container.clientWidth - 20);
+        const height = 430;
+        const margin = { top: 24, right: 28, bottom: 46, left: 54 };
+        const innerW = width - margin.left - margin.right;
+        const innerH = height - margin.top - margin.bottom;
+
+        const points = data.occupations.filter(o => {
+          if (hiddenMajors.has(o.isco_major)) return false;
+          if (Aiprace.computeExposure(o) == null) return false;
+          return scatterMode === "salary" ? o.median_salary != null : o.fte_cagr != null;
+        });
+
+        const svg = d3.select(container).append("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("height", height);
+        const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+        let xScale, xRef, xLabel, qLeft, qRight;
+        if (scatterMode === "salary") {
+          const maxSal = d3.max(points, d => d.median_salary) || 120000;
+          xScale = d3.scaleLinear().domain([20000, Math.min(130000, maxSal * 1.05)]).range([0, innerW]).nice();
+          xRef = data.metadata.economy_weighted_median_salary || 45000;
+          xLabel = "Medián hrubé měsíční mzdy (Kč)";
+          qLeft = "Dvojité riziko (nižší mzda + vysoká AI expozice)";
+          qRight = "Dobře placení s vysokou AI expozicí";
+        } else {
+          xScale = d3.scaleLinear().domain([-10, 12]).clamp(true).range([0, innerW]);
+          xRef = 0;
+          xLabel = "Průměrná roční změna počtu míst 2022–2025 (% p.a.)";
+          qLeft = "Pokles míst + vysoká AI expozice";
+          qRight = "Růst míst navzdory AI expozici";
+        }
+
+        const yScale = d3.scaleLinear().domain([0, 10]).range([innerH, 0]);
+        const rScale = d3.scaleSqrt().domain([0, d3.max(data.occupations, d => d.employees) || 100000]).range([3.5, 24]);
+
+        g.append("rect").attr("x", 0).attr("y", 0).attr("width", Math.max(0, xScale(xRef))).attr("height", yScale(6)).attr("fill", "rgba(239,83,80,0.08)");
+        g.append("line").attr("x1", xScale(xRef)).attr("x2", xScale(xRef)).attr("y1", 0).attr("y2", innerH).attr("stroke", "var(--border)").attr("stroke-dasharray", "4,4");
+        g.append("line").attr("x1", 0).attr("x2", innerW).attr("y1", yScale(6)).attr("y2", yScale(6)).attr("stroke", "var(--border)").attr("stroke-dasharray", "4,4");
+        g.append("text").attr("x", 8).attr("y", 14).attr("font-size", 11).attr("fill", "var(--red)").text(qLeft);
+        g.append("text").attr("x", innerW - 8).attr("y", 14).attr("text-anchor", "end").attr("font-size", 11).attr("fill", "var(--text-muted)").text(qRight);
+
+        const xAxis = d3.axisBottom(xScale).ticks(7).tickFormat(d => scatterMode === "salary" ? `${Math.round(d / 1000)} tis.` : `${d > 0 ? "+" : ""}${d} %`);
+        g.append("g").attr("transform", `translate(0,${innerH})`).call(xAxis).selectAll("text").attr("fill", "var(--text-secondary)");
+        g.append("g").call(d3.axisLeft(yScale).ticks(5)).selectAll("text").attr("fill", "var(--text-secondary)");
+        g.append("text").attr("x", innerW / 2).attr("y", innerH + 38).attr("text-anchor", "middle").attr("font-size", 12).attr("fill", "var(--text-secondary)").text(xLabel);
+        g.append("text").attr("transform", "rotate(-90)").attr("x", -innerH / 2).attr("y", -38).attr("text-anchor", "middle").attr("font-size", 12).attr("fill", "var(--text-secondary)").text("Expozice AI (0–10)");
+
+        const tt = document.getElementById("tooltip");
+        const sorted = [...points].sort((a, b) => (b.employees || 0) - (a.employees || 0));
+        g.selectAll("circle").data(sorted).enter().append("circle")
+          .attr("cx", d => xScale(scatterMode === "salary" ? d.median_salary : d.fte_cagr))
+          .attr("cy", d => yScale(Aiprace.computeExposure(d)))
+          .attr("r", d => rScale(d.employees || 0))
+          .attr("fill", d => Aiprace.MAJOR_COLORS[d.isco_major] || "#4fc3f7")
+          .attr("fill-opacity", 0.72).attr("stroke", "var(--bg-primary)").attr("stroke-width", 1)
+          .style("cursor", "pointer")
+          .on("mouseenter", function (event, d) {
+            d3.select(this).attr("fill-opacity", 1).attr("stroke", "#fff").attr("stroke-width", 2);
+            tt.style.display = "block";
+            document.getElementById("tt-name").textContent = d.name;
+            document.getElementById("tt-code").textContent = `CZ-ISCO ${d.code}`;
+            document.getElementById("tt-employees").textContent = Aiprace.fmtNum(d.employees);
+            document.getElementById("tt-salary").textContent = Aiprace.fmtCZK(d.median_salary);
+            document.getElementById("tt-exposure").textContent = `${Aiprace.computeExposure(d)}/10`;
+            tt.style.left = Math.min(window.innerWidth - 260, event.clientX + 12) + "px";
+            tt.style.top = Math.min(window.innerHeight - 160, event.clientY + 12) + "px";
+          })
+          .on("mouseleave", function () {
+            d3.select(this).attr("fill-opacity", 0.72).attr("stroke", "var(--bg-primary)").attr("stroke-width", 1);
+            tt.style.display = "none";
+          })
+          .on("click", (_, d) => { window.location.href = `pruvodce.html?isco=${encodeURIComponent(d.code)}`; });
+      }
+
+      document.querySelectorAll("#trends-metric-tabs .scatter-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          trendsMetric = btn.dataset.metric;
+          document.querySelectorAll("#trends-metric-tabs .scatter-tab").forEach(b => b.classList.toggle("active", b === btn));
+          renderTrends();
+        });
+      });
+      document.getElementById("trends-ai-filter").addEventListener("change", (e) => {
+        trendsAiFilter = e.target.value;
+        renderTrends();
+      });
+      document.querySelectorAll("#scatter-tabs .scatter-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          scatterMode = btn.dataset.mode;
+          document.querySelectorAll("#scatter-tabs .scatter-tab").forEach(b => b.classList.toggle("active", b === btn));
+          renderScatter();
+        });
+      });
+
+      const legendEl = document.getElementById("scatter-legend");
+      legendEl.innerHTML = Object.keys(Aiprace.ISCO_MAJOR_NAMES).map(code => `
+        <button type="button" class="scatter-legend-item" data-major="${code}">
+          <span class="scatter-legend-dot" style="background:${Aiprace.MAJOR_COLORS[code]}"></span>
+          ${code} ${Aiprace.esc(Aiprace.ISCO_MAJOR_NAMES[code])}
+        </button>`).join("");
+      legendEl.querySelectorAll(".scatter-legend-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const m = item.dataset.major;
+          if (hiddenMajors.has(m)) { hiddenMajors.delete(m); item.classList.remove("inactive"); }
+          else { hiddenMajors.add(m); item.classList.add("inactive"); }
+          renderScatter();
+        });
+      });
+
+      Aiprace.loadCoreData().then(d => {
+        data = d;
+        renderTrends();
+        renderScatter();
+        window.addEventListener("resize", Aiprace.debounce(renderScatter, 250));
+      });
+    })();
+  </script>
+</body>
+</html>

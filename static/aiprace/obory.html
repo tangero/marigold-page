@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Přehled oborů, skupiny rizika a metodika — AI &amp; práce v ČR</title>
+  <meta name="description" content="Makro přehled oborů české ekonomiky, skupiny rizika podle AI expozice, zdroje dat (ISPV, ČSÚ, Eurostat, MPSV, ILO, Microsoft, Anthropic) a metodika Triáda AI adaptace.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <header>
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>Přehled oborů, skupiny rizika a metodika</h1>
+        <p class="subtitle">
+          Souhrnná čísla pro celou českou ekonomiku, srovnání hlavních oborů a transparentní popis datových zdrojů i limitů.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <section id="hero-findings">
+    <div class="hero-stats" id="hero-stats-grid"></div>
+  </section>
+
+  <section id="cohorts">
+    <h2>Kolik lidí v Česku je v bezpečí a koho čeká změna</h2>
+    <p class="cohorts-subtitle">Rozdělení 323 profesí do pěti skupin podle míry vystavení vlivu AI.</p>
+    <div id="cohorts-cards"></div>
+    <div id="cohorts-summary"></div>
+  </section>
+
+  <section id="sectors">
+    <h2>Přehled podle oborů (hlavní třídy CZ-ISCO)</h2>
+    <div id="sectors-table-container"></div>
+  </section>
+
+  <section id="methodology">
+    <h2>Metodika: Triáda AI adaptace a zdroje dat</h2>
+    <div class="method-grid">
+      <div class="method-card">
+        <h3>Tokenizovatelnost (40 %)</h3>
+        <p>Do jaké míry lze vstupy, procesy a výstupy profese převést na digitální data (tokeny) bez ztráty podstaty? Plně digitální práce = vysoké skóre; fyzická práce = nízké skóre.</p>
+      </div>
+      <div class="method-card">
+        <h3>Testovatelnost (35 %)</h3>
+        <p>Jak levné a rychlé je ověřit, že výstup AI je správný a bezpečný? Automatická verifikace = vysoké skóre; nákladná dlouhodobá kontrola = nízké skóre.</p>
+      </div>
+      <div class="method-card">
+        <h3>Tolerance k chybě (25 %)</h3>
+        <p>Jak nízké jsou následky chyby? Snadno opravitelné chyby = vysoké skóre; ohrožení života, zdraví nebo nevratné škody = nízké skóre.</p>
+      </div>
+    </div>
+    <p class="method-formula" id="methodology-models-note"></p>
+  </section>
+
+  <section id="caveats">
+    <h2>Limity a upozornění</h2>
+    <ul>
+      <li><strong>Expozice ≠ eliminace.</strong> Skóre měří míru vystavení vlivu AI, ne predikci zániku pracovních míst.</li>
+      <li><strong>Multi-model konsenzus.</strong> Každá profese je hodnocena nezávislými LLM modely nad reálnými českými popisy z NSP.cz a úkoly ILO ISCO-08 (korelace s ILO 2025: <code>r = 0,762</code>).</li>
+      <li><strong>ISPV pokrývá zaměstnance v ČR</strong> (3,56 mil. FTE); OSVČ (~755 tis.) a dohody pod 30 hod./týden nejsou v ISPV zahrnuty, proto doplňujeme podíl OSVČ z Eurostat LFS.</li>
+      <li><strong>Úřad práce ČR:</strong> 67 % volných míst jsou zaměstnanecké karty pro cizince — v celém webu je vždy oddělujeme od domácích volných míst.</li>
+    </ul>
+  </section>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      Aiprace.renderNav("obory");
+      Aiprace.renderFooter();
+
+      Aiprace.loadCoreData().then(data => {
+        const occs = data.occupations;
+        const totalEmp = occs.reduce((s, o) => s + (o.employees || 0), 0);
+        const totalWage = occs.reduce((s, o) => s + (o.employees || 0) * (o.median_salary || 0), 0);
+        const highExp = occs.filter(o => (Aiprace.computeExposure(o) ?? -1) >= 6.0);
+        const highEmp = highExp.reduce((s, o) => s + (o.employees || 0), 0);
+        const highAnnualWage = highExp.reduce((s, o) => s + (o.employees || 0) * (o.median_salary || 0) * 12, 0);
+
+        document.getElementById("hero-stats-grid").innerHTML = `
+          <div class="hero-stat-card hero-stat-primary">
+            <span class="hero-stat-number">${Aiprace.fmtNum(highEmp)}</span>
+            <span class="hero-stat-label">lidí s vysokou expozicí AI (6+)</span>
+            <p class="hero-stat-detail">${Math.round(100 * highEmp / totalEmp)} % zaměstnanců z celkových ${Aiprace.fmtNum(totalEmp)} v ISPV</p>
+          </div>
+          <div class="hero-stat-card hero-stat-primary">
+            <span class="hero-stat-number">${Math.round(highAnnualWage / 1e9).toLocaleString("cs-CZ")} mld Kč</span>
+            <span class="hero-stat-label">roční mzdový objem v zóně 6+</span>
+            <p class="hero-stat-detail">${Math.round(100 * highAnnualWage / (totalWage * 12))} % celkového mzdového objemu</p>
+          </div>
+          <div class="hero-stat-card hero-stat-primary">
+            <span class="hero-stat-number">${data.metadata.weighted_avg_exposure.toFixed(1).replace(".", ",")}/10</span>
+            <span class="hero-stat-label">vážený průměr české ekonomiky</span>
+            <p class="hero-stat-detail">Data ISPV/MPSV (${Aiprace.esc(data.metadata.ispv_period)})</p>
+          </div>`;
+
+        // Cohorts
+        const cohorts = (data.metadata.cohorts || []).map(c => ({ ...c, count: 0, employees: 0, wage: 0 }));
+        for (const o of occs) {
+          const e = Aiprace.computeExposure(o);
+          const c = cohorts.find(x => e >= x.min && e < x.max) || cohorts[cohorts.length - 1];
+          c.count++; c.employees += o.employees || 0;
+          if (o.median_salary) c.wage += (o.employees || 0) * o.median_salary;
+        }
+        const fmtWage = (w) => (w >= 1e9 ? (w / 1e9).toFixed(1) + " mld" : (w / 1e6).toFixed(0) + " mil") + " Kč";
+
+        document.getElementById("cohorts-cards").innerHTML = cohorts.map(c => `
+          <div class="cohort-card" style="border-top-color:${c.color}">
+            <div class="cohort-card-title" style="color:${c.color}">${Aiprace.esc(c.label)} (${Aiprace.esc(c.range)})</div>
+            <span class="cohort-card-value">${Aiprace.fmtNum(c.employees)}</span>
+            <span class="cohort-card-label">zaměstnanců (${(100 * c.employees / totalEmp).toFixed(1)} %)</span>
+            <div class="cohort-card-detail"><span>Profesí</span><span>${c.count}</span></div>
+            <div class="cohort-card-detail"><span>Mzdy/měs.</span><span>${fmtWage(c.wage)}</span></div>
+          </div>`).join("");
+
+        // Sectors
+        const sectors = {};
+        for (const o of occs) {
+          const m = o.isco_major;
+          if (!sectors[m]) sectors[m] = { code: m, name: Aiprace.ISCO_MAJOR_NAMES[m] || m, count: 0, emp: 0, wage: 0, salEmp: 0, expSum: 0, fte: 0, osvc: o.osvc_pct };
+          const s = sectors[m];
+          s.count++; s.emp += o.employees || 0;
+          if (o.median_salary && o.employees) { s.wage += o.employees * o.median_salary; s.salEmp += o.employees; }
+          s.expSum += Aiprace.computeExposure(o) * (o.fte_thous || 0);
+          s.fte += o.fte_thous || 0;
+        }
+        const sList = Object.values(sectors).sort((a, b) => a.code.localeCompare(b.code));
+        document.getElementById("sectors-table-container").innerHTML = `
+          <table class="sectors-table">
+            <thead><tr>
+              <th>Obor (CZ-ISCO)</th><th>Profesí</th><th>Zaměstnanců</th><th>Podíl OSVČ</th>
+              <th>Vážený medián mzdy</th><th>Mzdy/měs.</th><th>Prům. expozice</th>
+            </tr></thead>
+            <tbody>
+              ${sList.map(s => {
+                const avgE = s.fte > 0 ? s.expSum / s.fte : 0;
+                const col = Aiprace.exposureColor(avgE);
+                return `<tr>
+                  <td><span class="sector-exposure-bar" style="width:${Math.round(avgE * 10)}px;background:${col}"></span>${s.code} ${Aiprace.esc(s.name)}</td>
+                  <td>${s.count}</td><td>${Aiprace.fmtNum(s.emp)}</td><td>${Aiprace.fmtPct(s.osvc)}</td>
+                  <td>${Aiprace.fmtCZK(s.salEmp > 0 ? s.wage / s.salEmp : 0)}</td>
+                  <td>${fmtWage(s.wage)}</td>
+                  <td style="color:${col};font-weight:700">${avgE.toFixed(1).replace(".", ",")}/10</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+
+        document.getElementById("methodology-models-note").innerHTML =
+          `Výchozí vzorec: <code>expozice = 0,40 × tokenizovatelnost + 0,35 × testovatelnost + 0,25 × tolerance k chybě</code><br>` +
+          `Konsenzus modelů: <code>${Aiprace.esc((data.metadata.models_used || []).join(" + "))}</code>`;
+      });
+    })();
+  </script>
+</body>
+</html>

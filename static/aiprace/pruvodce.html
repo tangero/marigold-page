@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Průvodce vaší pozicí — AI &amp; práce v ČR</title>
+  <meta name="description" content="Pětikrokový průvodce pro zaměstnance: jak AI změní vaši profesi, co převezme, co zůstane lidem, odchody do důchodu vs. zahraniční pracovníci a plán rekvalifikace.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="site-nav"></div>
+
+  <main class="guide-shell">
+    <!-- Top Profession Switcher -->
+    <section class="hero-search-box" style="margin-bottom:1.4rem;">
+      <label for="search-input" class="hero-search-label">Průvodce vaší pracovní pozicí (5 kroků)</label>
+      <p class="hero-search-hint">Vyberte jinou profesi z 323 skupin CZ-ISCO nebo 1 804 konkrétních povolání z NSP.cz:</p>
+      <div id="search-container">
+        <input type="text" id="search-input" placeholder="Hledat jinou profesi (např. účetní, učitel, řidič, programátor, zdravotní sestra)..." autocomplete="off">
+        <div id="search-results" role="listbox"></div>
+      </div>
+      <div class="quick-picks">
+        <span class="quick-picks-label">Příklady:</span>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=3313">Účetní</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=2512">Vývojáři softwaru</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=8332">Řidiči kamionů</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=2221">Zdravotní sestry</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=5223">Prodavači</a>
+        <a class="quick-pick-btn" href="pruvodce.html?isco=4110">Administrativa</a>
+      </div>
+    </section>
+
+    <div id="guide-content">
+      <p class="subtitle">Načítání průvodce…</p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      Aiprace.renderNav("pruvodce");
+      Aiprace.renderFooter();
+
+      let coreData = null;
+      let upskillMap = {};
+
+      function buildEstimatedOcc(nspItem) {
+        const code = nspItem.i || "";
+        let peers = coreData.occupations.filter(o => o.code.startsWith(code.slice(0, 3)));
+        if (!peers.length) peers = coreData.occupations.filter(o => o.code.startsWith(code.slice(0, 2)));
+        const avg = (k) => {
+          const vals = peers.map(p => p[k]).filter(v => v != null);
+          return vals.length ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : null;
+        };
+        return {
+          code,
+          name: `${nspItem.t} (odhad ze skupiny CZ-ISCO ${code.slice(0, 3)}*)`,
+          isco_major: code[0] || "9",
+          is_estimate: true,
+          employees: null,
+          median_salary: avg("median_salary"),
+          tokenizovatelnost: avg("tokenizovatelnost"),
+          testovatelnost: avg("testovatelnost"),
+          tolerance_k_chybe: avg("tolerance_k_chybe"),
+          verdikt: "Tato konkrétní profese má v ČR malý počet zaměstnanců a není v ISPV samostatně vykázána. Zobrazené skóre je průměr nejbližší příbuzné skupiny CZ-ISCO.",
+          co_ai_prevezme: [], kde_ai_pomuze: [], co_zustane_lidem: [],
+          reasoning: "Pro přesnější vyhodnocení konkrétní pozice použijte vlastní AI prompt v Kroku 5.",
+          history: [],
+        };
+      }
+
+      function renderGuide(occ, nspItem) {
+        const exp = Aiprace.computeExposure(occ);
+        const expColor = Aiprace.exposureColor(exp);
+        const u = upskillMap[occ.code] || null;
+        const zone = Aiprace.getDynamicAttritionZone(occ);
+        const retEst = (occ.employees && occ.age55_pct != null)
+          ? Math.round(occ.employees * occ.age55_pct / 100)
+          : null;
+
+        document.title = `${nspItem ? nspItem.t : occ.name} — Průvodce AI & práce v ČR`;
+
+        const zoneExplain = {
+          ticha_automatizace: `<strong>Tichá automatizace:</strong> V tomto oboru je ${Aiprace.fmtPct(occ.age55_pct)} pracovníků ve věku 55+ let (odhad ~${Aiprace.fmtNum(retEst)} lidí). Firmy pravděpodobně nebudou hromadně propouštět, ale přestanou nahrazovat odchody do důchodu a práci pokryjí pomocí AI.`,
+          mlady_ai_obor: `<strong>Mladý AI obor:</strong> Podíl lidí 55+ let je jen ${Aiprace.fmtPct(occ.age55_pct)}. Odchody do důchodu tedy změny vyvolané AI nevyrovnají — klíčové je průběžné rozšiřování dovedností a posun k odbornějším úkolům.`,
+          demograficky_nedostatek: `<strong>Vlna důchodů, kterou AI nenahradí:</strong> ${Aiprace.fmtPct(occ.age55_pct)} lidí je ve věku 55+ (~${Aiprace.fmtNum(retEst)} pracovníků), ale AI tyto převážně fyzické či lidské činnosti nezastane. Oboru spíše hrozí dlouhodobý nedostatek lidí.`,
+          stabilni: `<strong>Vyvážená demografie:</strong> Podíl 55+ let je ${Aiprace.fmtPct(occ.age55_pct)} a míra vlivu AI je střední až nízká.`,
+        }[zone] || "";
+
+        const zkShare = (occ.up_vpm_zk != null && occ.up_vpm_dom != null && (occ.up_vpm_zk + occ.up_vpm_dom) > 0)
+          ? Math.round(100 * occ.up_vpm_zk / (occ.up_vpm_zk + occ.up_vpm_dom))
+          : 0;
+        const foreignExplain = occ.up_vpm_zk > 0
+          ? `Na Úřadu práce ČR je hlášeno <strong>${Aiprace.fmtNum(occ.up_vpm_dom)} domácích volných míst</strong> a dalších <strong>${Aiprace.fmtNum(occ.up_vpm_zk)} míst se zaměstnaneckou kartou pro cizince (${zkShare} %)</strong> oproti ${Aiprace.fmtNum(occ.up_uoz)} registrovaným uchazečům.`
+          : `Na Úřadu práce ČR je hlášeno <strong>${Aiprace.fmtNum(occ.up_vpm_dom)} domácích volných míst</strong> oproti ${Aiprace.fmtNum(occ.up_uoz)} uchazečům (u kancelářských a odborných profesí ale většina náboru probíhá mimo ÚP ČR).`;
+
+        const benchmarksHtml = [
+          exp != null ? { label: "Triáda AI adaptace (ČR)", pct: exp * 10, val: `${exp.toFixed(1).replace(".", ",")}/10`, color: expColor } : null,
+          occ.ilo_2025 != null ? { label: "ILO 2025 GenAI (ISCO-08)", pct: occ.ilo_2025 * 10, val: `${occ.ilo_2025.toFixed(1).replace(".", ",")}/10`, color: Aiprace.exposureColor(occ.ilo_2025) } : null,
+          occ.ms_app != null ? { label: "Microsoft Copilot (praxe)", pct: Math.min(100, occ.ms_app * 2), val: `${occ.ms_app.toFixed(1).replace(".", ",")} %`, color: Aiprace.exposureColor(occ.ms_app / 4.5) } : null,
+        ].filter(Boolean).map(r => `
+          <div class="bench-row">
+            <span class="bench-label">${Aiprace.esc(r.label)}</span>
+            <div class="bench-track"><div class="bench-fill" style="width:${r.pct}%;background:${r.color}"></div></div>
+            <span class="bench-val">${Aiprace.esc(r.val)}</span>
+          </div>
+        `).join("") + (occ.anth_aug != null && occ.anth_auto != null ? `
+          <div class="bench-row">
+            <span class="bench-label">Anthropic: Pomoc vs. Náhrada</span>
+            <div class="bench-track">
+              <div style="width:${occ.anth_aug}%;background:#42a5f5;height:100%"></div>
+              <div style="width:${occ.anth_auto}%;background:#ef5350;height:100%"></div>
+            </div>
+            <span class="bench-val">${Math.round(occ.anth_aug)}/${Math.round(occ.anth_auto)} %</span>
+          </div>
+        ` : "");
+
+        const mount = document.getElementById("guide-content");
+        mount.innerHTML = `
+          ${nspItem ? `<div class="detail-nsp-note">
+            <div style="color:var(--accent);font-weight:700;font-size:1.05rem;margin-bottom:0.3rem">${Aiprace.esc(nspItem.t)}</div>
+            ${nspItem.c ? `<p style="color:var(--text-secondary);font-size:0.86rem;margin-bottom:0.6rem">${Aiprace.esc(nspItem.c)}</p>` : ""}
+            <a href="https://nsp.cz/jednotka-prace/${Aiprace.esc(nspItem.s)}" target="_blank" rel="noopener" class="btn-subtle">Profil povolání na NSP.cz →</a>
+          </div>` : ""}
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:0.4rem;">
+            <div>
+              <h1 style="font-size:1.75rem;margin-bottom:0.2rem;">${Aiprace.esc(occ.name)}</h1>
+              <p class="detail-code" style="margin:0;">CZ-ISCO ${Aiprace.esc(occ.code)} · ${Aiprace.esc(Aiprace.ISCO_MAJOR_NAMES[occ.isco_major] || "")}</p>
+            </div>
+            <button type="button" id="copy-guide-link" class="btn-subtle">Kopírovat odkaz na tohoto průvodce</button>
+          </div>
+
+          <nav class="guide-jump-bar" aria-label="Kroky průvodce">
+            <a href="#krok-1" class="guide-jump-link">1. Náchylnost na AI</a>
+            <a href="#krok-2" class="guide-jump-link">2. Co se v práci změní</a>
+            <a href="#krok-3" class="guide-jump-link">3. Důchody, cizinci &amp; trend</a>
+            <a href="#krok-4" class="guide-jump-link">4. Rekvalifikace &amp; 30denní plán</a>
+            <a href="#krok-5" class="guide-jump-link">5. Kam přejít &amp; vlastní AI prompt</a>
+          </nav>
+
+          <!-- STEP 1 -->
+          <section class="guide-step" id="krok-1">
+            <div class="guide-step-header">
+              <span class="guide-step-num">1</span>
+              <h2>Jak náchylná je tato pozice na AI?</h2>
+            </div>
+            <div class="detail-verdict-box" style="border-left-color:${expColor};margin-top:0;">
+              <div class="detail-verdict-score">
+                <span class="verdict-score-num" style="color:${expColor}">${exp != null ? exp.toFixed(1).replace(".", ",") + "/10" : "—"}</span>
+                <span class="verdict-score-sub">expozice AI</span>
+              </div>
+              <div class="detail-verdict-text">
+                <div class="verdict-label">Verdikt pro pracovníka</div>
+                <p>${Aiprace.esc(occ.verdikt || occ.reasoning || "Hodnocení není k dispozici.")}</p>
+              </div>
+            </div>
+            <div class="detail-benchmarks" style="margin-bottom:0;">
+              <h3>Srovnání napříč studiemi a reálnou praxí</h3>
+              ${benchmarksHtml}
+            </div>
+          </section>
+
+          <!-- STEP 2 -->
+          <section class="guide-step" id="krok-2">
+            <div class="guide-step-header">
+              <span class="guide-step-num">2</span>
+              <h2>Jaké konkrétní změny AI přinese — a co zůstává lidem?</h2>
+            </div>
+            <div class="detail-tasks-grid" style="margin-bottom:0;">
+              <div class="task-box task-box-auto">
+                <h4>Co AI pravděpodobně převezme</h4>
+                <ul>${(occ.co_ai_prevezme || []).map(x => `<li>${Aiprace.esc(x)}</li>`).join("") || "<li>Viz vlastní AI prompt v Kroku 5</li>"}</ul>
+              </div>
+              <div class="task-box task-box-aug">
+                <h4>Kde vám AI pomůže (podpora)</h4>
+                <ul>${(occ.kde_ai_pomuze || []).map(x => `<li>${Aiprace.esc(x)}</li>`).join("") || "<li>Viz vlastní AI prompt v Kroku 5</li>"}</ul>
+              </div>
+              <div class="task-box task-box-human">
+                <h4>Které kompetence zatím nezasahuje</h4>
+                <ul>${(occ.co_zustane_lidem || []).map(x => `<li>${Aiprace.esc(x)}</li>`).join("") || "<li>Viz vlastní AI prompt v Kroku 5</li>"}</ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 3 -->
+          <section class="guide-step" id="krok-3">
+            <div class="guide-step-header">
+              <span class="guide-step-num">3</span>
+              <h2>Vyrovnají změnu odchody do důchodu, nebo zahraniční pracovníci?</h2>
+            </div>
+            <div class="detail-stats detail-stats-v2">
+              <div class="detail-stat">
+                <span class="detail-stat-label">Zaměstnanců v ČR (ISPV)</span>
+                <span class="detail-stat-value">${Aiprace.fmtNum(occ.employees)}</span>
+                <span class="detail-stat-sub">${occ.has_full_22_25 && occ.fte_diff_22_25 != null ? `2022→2025: ${occ.fte_diff_22_25 > 0 ? "+" : ""}${Math.round(occ.fte_diff_22_25).toLocaleString("cs-CZ")} (${Aiprace.fmtPct(occ.fte_pct_22_25, true)})` : ""}</span>
+              </div>
+              <div class="detail-stat">
+                <span class="detail-stat-label">Medián hrubé mzdy</span>
+                <span class="detail-stat-value">${Aiprace.fmtCZK(occ.median_salary)}</span>
+                <span class="detail-stat-sub">${occ.salary_q1 && occ.salary_q3 ? `Rozpětí Q1–Q3: ${Aiprace.fmtCZK(occ.salary_q1)} – ${Aiprace.fmtCZK(occ.salary_q3)}` : ""}</span>
+              </div>
+              <div class="detail-stat detail-stat-spark">
+                <span class="detail-stat-label">Vývoj počtu míst 2022–2025</span>
+                <div>${Aiprace.renderSparklineHtml(occ.history)}</div>
+              </div>
+            </div>
+            ${!occ.is_estimate ? `
+              <div class="detail-context-strip" style="margin-bottom:0;">
+                <div class="ctx-pill-card">
+                  <span class="ctx-pill-label">Odchody do důchodu (ČSÚ 55+)</span>
+                  <span class="ctx-pill-val">${Aiprace.fmtPct(occ.age55_pct)}${retEst ? ` (~${Aiprace.fmtNum(retEst)} lidí)` : ""}</span>
+                  <span class="ctx-pill-sub">${zoneExplain}</span>
+                </div>
+                <div class="ctx-pill-card">
+                  <span class="ctx-pill-label">Domácí místa vs. cizinci (ÚP ČR)</span>
+                  <span class="ctx-pill-val">${occ.up_ratio != null ? `${String(occ.up_ratio).replace(".", ",")} uchazeče / domácí místo` : `${Aiprace.fmtNum(occ.up_uoz)} uchazečů`}</span>
+                  <span class="ctx-pill-sub">${foreignExplain}</span>
+                </div>
+                <div class="ctx-pill-card">
+                  <span class="ctx-pill-label">Podíl OSVČ v třídě (Eurostat)</span>
+                  <span class="ctx-pill-val">${Aiprace.fmtPct(occ.osvc_pct)}</span>
+                  <span class="ctx-pill-sub">${occ.osvc_pct >= 20 ? "Vysoký podíl OSVČ — data ISPV pokrývají jen zaměstnance." : "Převážně zaměstnanecký obor s dobrým pokrytím v ISPV."}</span>
+                </div>
+              </div>
+            ` : ""}
+          </section>
+
+          <!-- STEP 4 -->
+          ${u ? `
+          <section class="guide-step" id="krok-4">
+            <div class="guide-step-header">
+              <span class="guide-step-num">4</span>
+              <h2>Jak se připravit, sebevzdělávat a rekvalifikovat?</h2>
+            </div>
+            <div class="upskilling-grid">
+              <div class="upskilling-card">
+                <h4>Konkrétní AI nástroje a postupy pro vaši práci</h4>
+                ${(u.tools || []).map(t => `
+                  <div class="tool-item">
+                    <div class="tool-workflow">${Aiprace.esc(t.workflow || "")}</div>
+                    <div class="tool-pills">${(t.priklady_nastroju || []).map(p => `<span class="tool-pill">${Aiprace.esc(p)}</span>`).join("")}</div>
+                  </div>
+                `).join("")}
+              </div>
+              <div class="upskilling-card">
+                <h4>Dovednosti, ve kterých AI neporazí člověka</h4>
+                <ul>${(u.skills || []).map(s => `<li>${Aiprace.esc(s)}</li>`).join("")}</ul>
+              </div>
+            </div>
+            <div class="upskilling-card upskilling-plan">
+              <h4>Praktický plán na prvních 30 dní</h4>
+              <ol>${(u.plan_30d || []).map(s => `<li>${Aiprace.esc(s)}</li>`).join("")}</ol>
+            </div>
+            <div class="upskilling-cz-resources">
+              <div>
+                <strong>Dotované vzdělávání v ČR — MPSV „Jsem v kurzu“</strong>
+                <p>Doporučené zaměření kurzu: „${Aiprace.esc(u.course_topic || "digitální dovednosti a AI")}“ (Úřad práce přispívá na digitální kurzy i rekvalifikace).</p>
+              </div>
+              <div class="upskilling-resource-links">
+                <a href="https://www.mpsv.cz/jsem-v-kurzu" target="_blank" rel="noopener" class="btn-accent">Kurzy MPSV (Jsem v kurzu) →</a>
+                <a href="https://narodnikvalifikace.cz" target="_blank" rel="noopener" class="btn-subtle">Národní soustava kvalifikací</a>
+              </div>
+            </div>
+          </section>` : ""}
+
+          <!-- STEP 5 -->
+          <section class="guide-step" id="krok-5">
+            <div class="guide-step-header">
+              <span class="guide-step-num">5</span>
+              <h2>Kam se dá posunout — a detailní vyhodnocení vaší role</h2>
+            </div>
+            ${u && u.adjacent && u.adjacent.length ? `
+              <p class="upskilling-sub">Příbuzné odolnější profese v ČR (zachování mzdy, nižší AI expozice nebo rostoucí poptávka). Kliknutím přepnete průvodce:</p>
+              <div class="adjacent-grid" style="margin-bottom:1.1rem;">
+                ${u.adjacent.map(a => `
+                  <a class="adjacent-card" href="pruvodce.html?isco=${Aiprace.esc(a.isco4)}" style="text-decoration:none;display:block;">
+                    <div class="adjacent-title">${Aiprace.esc(a.name)}</div>
+                    <div class="adjacent-meta">Expozice ${Number(a.exposure).toFixed(1).replace(".", ",")}/10 (${a.exposure_delta > 0 ? "+" : ""}${Number(a.exposure_delta).toFixed(1).replace(".", ",")}) · ${Aiprace.fmtCZK(a.median_salary)}</div>
+                    ${a.transition_reason ? `<div class="adjacent-reason">${Aiprace.esc(a.transition_reason)}</div>` : ""}
+                  </a>
+                `).join("")}
+              </div>
+            ` : ""}
+
+            <details class="detail-technical">
+              <summary>Technický rozpad Triády AI adaptace a shoda modelů</summary>
+              <div class="detail-bars">
+                ${[
+                  ["Tokenizovatelnost", occ.tokenizovatelnost, occ.reasoning_tok],
+                  ["Testovatelnost", occ.testovatelnost, occ.reasoning_tes],
+                  ["Tolerance k chybě", occ.tolerance_k_chybe, occ.reasoning_tol],
+                ].map(([lbl, sc, rsn]) => `
+                  <div class="detail-bar-row">
+                    <span class="detail-bar-label">${lbl}</span>
+                    <div class="detail-bar-track"><div class="detail-bar-fill" style="width:${sc != null ? sc * 10 : 0}%;background:${sc != null ? Aiprace.barColor(sc) : "#555"}"></div></div>
+                    <span class="detail-bar-value">${sc != null ? sc + "/10" : "—"}</span>
+                  </div>
+                  <p class="detail-dim-reasoning">${Aiprace.esc(rsn || "")}</p>
+                `).join("")}
+              </div>
+              <p class="detail-reasoning">${Aiprace.esc(occ.reasoning || "")}</p>
+              ${occ.model_scores ? `<div class="detail-model-scores"><strong>Jednotlivé modely:</strong> ${Object.entries(occ.model_scores).map(([m, s]) => `${Aiprace.esc(m)} (${s.tok}/${s.tes}/${s.tol} → ${s.exp})`).join(" · ")}</div>` : ""}
+            </details>
+
+            <div style="text-align:center;">
+              <button type="button" id="open-custom-prompt" class="btn-accent">Vyhodnotit mou přesnou pozici vlastním AI promptem →</button>
+            </div>
+          </section>
+        `;
+
+        mount.querySelector("#copy-guide-link").addEventListener("click", (e) => {
+          const btn = e.currentTarget;
+          Aiprace.copyTextSafe(window.location.href).then(() => {
+            btn.textContent = "Odkaz zkopírován!";
+            setTimeout(() => (btn.textContent = "Kopírovat odkaz na tohoto průvodce"), 2000);
+          });
+        });
+
+        mount.querySelector("#open-custom-prompt").addEventListener("click", () => {
+          Aiprace.openPromptDialog(nspItem ? nspItem.t : occ.name, nspItem, occ);
+        });
+      }
+
+      Promise.all([Aiprace.loadCoreData(), Aiprace.loadUpskilling()]).then(async ([data, upskill]) => {
+        coreData = data;
+        upskillMap = upskill;
+
+        Aiprace.mountSearch(
+          document.getElementById("search-input"),
+          document.getElementById("search-results"),
+          data,
+          ({ code, slug }) => {
+            window.location.href = slug
+              ? `pruvodce.html?nsp=${encodeURIComponent(slug)}`
+              : `pruvodce.html?isco=${encodeURIComponent(code)}`;
+          }
+        );
+
+        const params = new URLSearchParams(window.location.search);
+        const nspSlug = params.get("nsp");
+        const isco = params.get("isco") || "3313";
+
+        if (nspSlug) {
+          const list = await Aiprace.loadNsp();
+          const item = list.find(n => n.s === nspSlug);
+          if (item) {
+            renderGuide(data._byCode[item.i] || buildEstimatedOcc(item), item);
+            return;
+          }
+        }
+        renderGuide(data._byCode[isco] || data.occupations[0], null);
+      });
+    })();
+  </script>
+</body>
+</html>
