@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Průvodce vaší pozicí — AI &amp; práce v ČR</title>
   <meta name="description" content="Pětikrokový průvodce pro zaměstnance: jak AI změní vaši profesi, co převezme, co zůstane lidem, odchody do důchodu vs. zahraniční pracovníci a plán rekvalifikace.">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div id="site-nav"></div>
@@ -38,12 +38,12 @@
 
   <footer id="site-footer"></footer>
 
-  <script src="common.js"></script>
+  <script src="common.js?v=2"></script>
   <script>
     (function () {
       "use strict";
       Aiprace.renderNav("pruvodce");
-      Aiprace.renderFooter();
+      Aiprace.renderFooter({ autoPromo: false });
 
       let coreData = null;
       let upskillMap = {};
@@ -99,23 +99,47 @@
           : `Na Úřadu práce ČR je hlášeno <strong>${Aiprace.fmtNum(occ.up_vpm_dom)} domácích volných míst</strong> oproti ${Aiprace.fmtNum(occ.up_uoz)} uchazečům (u kancelářských a odborných profesí ale většina náboru probíhá mimo ÚP ČR).`;
 
         const benchmarksHtml = [
-          exp != null ? { label: "Triáda AI adaptace (ČR)", pct: exp * 10, val: `${exp.toFixed(1).replace(".", ",")}/10`, color: expColor } : null,
-          occ.ilo_2025 != null ? { label: "ILO 2025 GenAI (ISCO-08)", pct: occ.ilo_2025 * 10, val: `${occ.ilo_2025.toFixed(1).replace(".", ",")}/10`, color: Aiprace.exposureColor(occ.ilo_2025) } : null,
-          occ.ms_app != null ? { label: "Microsoft Copilot (praxe)", pct: Math.min(100, occ.ms_app * 2), val: `${occ.ms_app.toFixed(1).replace(".", ",")} %`, color: Aiprace.exposureColor(occ.ms_app / 4.5) } : null,
+          exp != null ? {
+            label: "Triáda AI adaptace (ČR)",
+            desc: "Naše souhrnné skóre pro ČR (0 = minimální vliv AI, 10 = většina agendy zasažena) — spojuje technický potenciál AI, tlak na produktivitu a prostor pro lidskou práci.",
+            pct: exp * 10,
+            val: `${exp.toFixed(1).replace(".", ",")}/10`,
+            color: expColor,
+          } : null,
+          occ.ilo_2025 != null ? {
+            label: "ILO 2025 GenAI (ISCO-08)",
+            desc: "Mezinárodní studie OSN / ILO (0–10): jak velká část běžných pracovních úkolů této profese je teoreticky zasažitelná generativní AI.",
+            pct: occ.ilo_2025 * 10,
+            val: `${occ.ilo_2025.toFixed(1).replace(".", ",")}/10`,
+            color: Aiprace.exposureColor(occ.ilo_2025),
+          } : null,
+          occ.ms_app != null ? {
+            label: "Microsoft Copilot (praxe)",
+            desc: "Reálná telemetrie z používání Microsoft Copilotu: jaký podíl pracovních činností v této profesi už lidé skutečně úspěšně řeší s AI (maximum napříč profesemi je kolem 50 %).",
+            pct: Math.min(100, occ.ms_app * 2),
+            val: `${occ.ms_app.toFixed(1).replace(".", ",")} %`,
+            color: Aiprace.exposureColor(occ.ms_app / 4.5),
+          } : null,
         ].filter(Boolean).map(r => `
-          <div class="bench-row">
-            <span class="bench-label">${Aiprace.esc(r.label)}</span>
+          <div class="bench-item">
+            <div class="bench-head">
+              <span class="bench-label">${Aiprace.esc(r.label)}</span>
+              <span class="bench-val">${Aiprace.esc(r.val)}</span>
+            </div>
             <div class="bench-track"><div class="bench-fill" style="width:${r.pct}%;background:${r.color}"></div></div>
-            <span class="bench-val">${Aiprace.esc(r.val)}</span>
+            <p class="bench-desc">${Aiprace.esc(r.desc)}</p>
           </div>
         `).join("") + (occ.anth_aug != null && occ.anth_auto != null ? `
-          <div class="bench-row">
-            <span class="bench-label">Anthropic: Pomoc vs. Náhrada</span>
-            <div class="bench-track">
-              <div style="width:${occ.anth_aug}%;background:#42a5f5;height:100%"></div>
-              <div style="width:${occ.anth_auto}%;background:#ef5350;height:100%"></div>
+          <div class="bench-item">
+            <div class="bench-head">
+              <span class="bench-label">Anthropic: Pomoc vs. Náhrada</span>
+              <span class="bench-val"><span class="bench-tag-aug">${Math.round(occ.anth_aug)} %</span> / <span class="bench-tag-auto">${Math.round(occ.anth_auto)} %</span></span>
             </div>
-            <span class="bench-val">${Math.round(occ.anth_aug)}/${Math.round(occ.anth_auto)} %</span>
+            <div class="bench-track bench-track-split" aria-label="Poměr pomoci a náhrady">
+              <div class="bench-seg-aug" style="width:${occ.anth_aug}%"></div>
+              <div class="bench-seg-auto" style="width:${occ.anth_auto}%"></div>
+            </div>
+            <p class="bench-desc">Reálná data Anthropic (Claude): <strong class="bench-tag-aug">${Math.round(occ.anth_aug)} % pomoc</strong> (AI jako asistent při společné práci) oproti <strong class="bench-tag-auto">${Math.round(occ.anth_auto)} % náhrada</strong> (delegování celého úkolu přímo na AI).</p>
           </div>
         ` : "");
 
@@ -161,7 +185,10 @@
             </div>
             <div class="detail-benchmarks" style="margin-bottom:0;">
               <h3>Srovnání napříč studiemi a reálnou praxí</h3>
-              ${benchmarksHtml}
+              <p class="bench-intro">Každý graf měří dopad AI z jiného úhlu — od teoretického potenciálu až po to, jak lidé AI v této profesi reálně používají.</p>
+              <div class="bench-list">
+                ${benchmarksHtml}
+              </div>
             </div>
           </section>
 
@@ -268,6 +295,8 @@
             </div>
           </section>` : ""}
 
+          <div id="promo-slot" class="promo-slot-inline" aria-label="Doporučený workshop nebo akce" hidden></div>
+
           <!-- STEP 5 -->
           <section class="guide-step" id="krok-5">
             <div class="guide-step-header">
@@ -324,6 +353,8 @@
         mount.querySelector("#open-custom-prompt").addEventListener("click", () => {
           Aiprace.openPromptDialog(nspItem ? nspItem.t : occ.name, nspItem, occ);
         });
+
+        Aiprace.renderPromo(mount.querySelector("#promo-slot"));
       }
 
       Promise.all([Aiprace.loadCoreData(), Aiprace.loadUpskilling()]).then(async ([data, upskill]) => {

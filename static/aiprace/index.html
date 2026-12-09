@@ -6,19 +6,38 @@
   <meta name="color-scheme" content="light dark">
   <title>Jak AI vstoupí do vaší profese — Průvodce českým trhem práce</title>
   <meta name="description" content="Zjistěte, jak umělá inteligence ovlivní vaši profesi v ČR, co převezme, kde vám pomůže, zda ji vyrovnají odchody do důchodu či cizinci a jak se rekvalifikovat.">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div id="site-nav"></div>
 
   <header>
     <div class="header-inner">
-      <div class="header-text">
-        <h1>Jak AI vstoupí do vaší profese</h1>
+      <div class="header-text header-text-wide">
+        <h1>Téměř jeden milion lidí je vysoce ohrožen ve své pracovní pozici nástupem umělé inteligence</h1>
         <p class="subtitle">
-          Zadejte, co děláte. Provedeme vás pěti kroky: jak náchylná je vaše pozice na AI,
-          které kompetence zůstávají lidem, zda změnu vyrovnají odchody do důchodu či zahraniční pracovníci a jak se připravit.
+          To znamená, že umělá inteligence přímo rozhoduje o <strong>580 miliardách korun ročních mezd</strong> — a společně se středním rizikem (dalších 1,23 milionu lidí) citelně zasáhne <strong>přes polovinu české ekonomiky</strong>.
         </p>
+      </div>
+    </div>
+    <div class="hero-impact-strip" id="hero-impact-strip" aria-label="Souhrnný dopad AI na český trh práce">
+      <div class="impact-tile impact-high">
+        <span class="impact-tile-label">Vysoké riziko (expozice 6+/10)</span>
+        <span class="impact-tile-num" id="imp-high-emp">926 340 lidí</span>
+        <p class="impact-tile-desc">Počet lidí, jejichž pracovní pozici AI od základů změní.</p>
+        <span class="impact-tile-sub" id="imp-high-wage">580 mld. Kč ročně · 26 % zaměstnanců (28 % mezd)</span>
+      </div>
+      <div class="impact-tile impact-mid">
+        <span class="impact-tile-label">Střední riziko (expozice 4,5–6/10)</span>
+        <span class="impact-tile-num" id="imp-mid-emp">1 225 778 lidí</span>
+        <p class="impact-tile-desc">Tolika lidem pracovní pozici AI významně změní.</p>
+        <span class="impact-tile-sub" id="imp-mid-wage">693 mld. Kč ročně · 34 % zaměstnanců (34 % mezd)</span>
+      </div>
+      <div class="impact-tile impact-total">
+        <span class="impact-tile-label">Dohromady citelně zasaženo (4,5+/10)</span>
+        <span class="impact-tile-num" id="imp-tot-emp">2 152 118 lidí</span>
+        <p class="impact-tile-desc">Tolika lidí a jejich mezd se nástup AI v Česku přímo dotkne.</p>
+        <span class="impact-tile-sub" id="imp-tot-wage">1 273 mld. Kč ročně · 60 % zaměstnanců (62 % mezd)</span>
       </div>
     </div>
   </header>
@@ -142,6 +161,9 @@
     </div>
   </section>
 
+  <!-- Organic Promo Slot (vibecoding.cz /admin/propagace/, site=aiprace, surface=aiprace) -->
+  <section id="promo-slot" class="promo-slot-section" aria-label="Doporučený workshop nebo akce" hidden></section>
+
   <!-- Compact Explanation -->
   <section id="context">
     <div class="context-inner">
@@ -169,7 +191,7 @@
 
   <footer id="site-footer"></footer>
 
-  <script src="common.js"></script>
+  <script src="common.js?v=2"></script>
   <script>
     (function () {
       "use strict";
@@ -194,8 +216,38 @@
           }
         });
 
-        // Populate live Hub Card stats
+        // Populate live Hub Card & Hero Impact stats
         const occs = data.occupations;
+        const totEmp = occs.reduce((s, o) => s + (o.employees || 0), 0);
+        const totAnnualWage = occs.reduce((s, o) => s + (o.employees || 0) * (o.median_salary || 0) * 12, 0);
+        const sumTier = (pred) => {
+          const list = occs.filter(o => {
+            const e = Aiprace.computeExposure(o);
+            return e != null && pred(e);
+          });
+          const emp = list.reduce((s, o) => s + (o.employees || 0), 0);
+          const wage = list.reduce((s, o) => s + (o.employees || 0) * (o.median_salary || 0) * 12, 0);
+          return {
+            emp,
+            empPct: totEmp ? Math.round(100 * emp / totEmp) : 0,
+            wageMld: Math.round(wage / 1e9),
+            wagePct: totAnnualWage ? Math.round(100 * wage / totAnnualWage) : 0,
+          };
+        };
+        const high = sumTier(e => e >= 6.0);
+        const mid = sumTier(e => e >= 4.5 && e < 6.0);
+        const both = sumTier(e => e >= 4.5);
+
+        document.getElementById("imp-high-emp").textContent = `${Aiprace.fmtNum(high.emp)} lidí`;
+        document.getElementById("imp-high-wage").textContent =
+          `${high.wageMld.toLocaleString("cs-CZ")} mld. Kč ročně · ${high.empPct} % zaměstnanců (${high.wagePct} % mezd)`;
+        document.getElementById("imp-mid-emp").textContent = `${Aiprace.fmtNum(mid.emp)} lidí`;
+        document.getElementById("imp-mid-wage").textContent =
+          `${mid.wageMld.toLocaleString("cs-CZ")} mld. Kč ročně · ${mid.empPct} % zaměstnanců (${mid.wagePct} % mezd)`;
+        document.getElementById("imp-tot-emp").textContent = `${Aiprace.fmtNum(both.emp)} lidí`;
+        document.getElementById("imp-tot-wage").textContent =
+          `${both.wageMld.toLocaleString("cs-CZ")} mld. Kč ročně · ${both.empPct} % zaměstnanců (${both.wagePct} % mezd)`;
+
         const ticha = occs.filter(o => Aiprace.getDynamicAttritionZone(o) === "ticha_automatizace");
         const tichaEmp = ticha.reduce((s, o) => s + (o.employees || 0), 0);
         const totalZk = occs.reduce((s, o) => s + (o.up_vpm_zk || 0), 0);

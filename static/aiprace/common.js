@@ -240,7 +240,152 @@ window.Aiprace = (function () {
     });
   }
 
-  function renderFooter() {
+  // ── Shared Vibecoding Promo Slot (site=aiprace, surface=aiprace) ───
+  const PROMO_ORIGIN = "https://www.vibecoding.cz";
+  let _promoPromise = null;
+
+  function fetchActivePromo() {
+    if (!_promoPromise) {
+      _promoPromise = fetch(`${PROMO_ORIGIN}/api/active-promotion`, { credentials: "omit" })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null);
+    }
+    return _promoPromise;
+  }
+
+  function safePromoImageUrl(u) {
+    const s = String(u || "");
+    if (!s || s.includes("..") || s.includes("//") || s.includes("\\")) return "";
+    if (/^\/promo-media\/[A-Za-z0-9][A-Za-z0-9_-]{2,80}(\?v=\d+)?$/.test(s)) return PROMO_ORIGIN + s;
+    if (/^\/images\/[A-Za-z0-9._/-]+\.(jpe?g|png|webp|gif)(\?v=\d+)?$/i.test(s)) return PROMO_ORIGIN + s;
+    return "";
+  }
+
+  function formatPromoDate(iso) {
+    if (!iso || typeof iso !== "string") return "";
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return "";
+    return `${parseInt(m[3], 10)}. ${parseInt(m[2], 10)}. ${m[1]}`;
+  }
+
+  function buildTrackedUrl(rawUrl, fallbackSlug) {
+    try {
+      const base = rawUrl || (fallbackSlug ? `${PROMO_ORIGIN}/akce/${encodeURIComponent(fallbackSlug)}/` : PROMO_ORIGIN);
+      const u = new URL(base, PROMO_ORIGIN);
+      u.searchParams.set("site", "aiprace");
+      u.searchParams.set("surface", "aiprace");
+      return u.toString();
+    } catch {
+      return PROMO_ORIGIN;
+    }
+  }
+
+  function observePromoImpression(container, impressionUrl) {
+    if (!impressionUrl || container.dataset.promoTracked === "1") return;
+    container.dataset.promoTracked = "1";
+    let sent = false;
+    const send = () => {
+      if (sent) return;
+      sent = true;
+      try {
+        const iu = new URL(impressionUrl, PROMO_ORIGIN);
+        iu.searchParams.set("site", "aiprace");
+        iu.searchParams.set("surface", "aiprace");
+        const vid = (typeof crypto !== "undefined" && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : (Date.now() + "-" + Math.random().toString(36).slice(2));
+        iu.searchParams.set("view_id", vid);
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(iu.toString());
+        } else {
+          fetch(iu.toString(), { method: "POST", keepalive: true }).catch(() => {});
+        }
+      } catch (_) { /* ignore */ }
+    };
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.5)) {
+          io.disconnect();
+          send();
+        }
+      }, { threshold: [0.5] });
+      io.observe(container);
+    } else {
+      send();
+    }
+  }
+
+  function renderPromo(targetEl) {
+    let mount = targetEl || document.getElementById("promo-slot");
+    if (!mount) {
+      const footer = document.getElementById("site-footer");
+      if (!footer || !footer.parentNode) return;
+      mount = document.createElement("section");
+      mount.id = "promo-slot";
+      mount.className = "promo-slot-section";
+      mount.setAttribute("aria-label", "Doporučený workshop nebo akce");
+      mount.hidden = true;
+      footer.parentNode.insertBefore(mount, footer);
+    }
+
+    fetchActivePromo().then(item => {
+      if (!item || !item.title) {
+        mount.hidden = true;
+        return;
+      }
+
+      const href = buildTrackedUrl(item.clickUrl || item.externalUrl, item.slug);
+      const imgSrc = safePromoImageUrl(item.imageUrl);
+      const eyebrow = item.stripText
+        || [
+          item.kindLabel || (item.isAd ? "Doporučujeme" : (item.isPaid ? "Workshop" : "Akce")),
+          !item.isAd ? formatPromoDate(item.date) : "",
+          !item.isAd ? (item.cityShort || item.city || "") : "",
+        ].filter(Boolean).join(" · ");
+      const desc = item.bannerDescription || item.description || "";
+      const cta = item.ctaLabel || (item.isPaid ? "Přihlásit se →" : "Více →");
+      const highlight = item.highlight || (
+        !item.isAd && item.earlyBirdPrice && item.earlyBirdDeadline
+          ? `Early bird do ${formatPromoDate(item.earlyBirdDeadline)}`
+          : ""
+      );
+      const rel = item.isAd && !item.isInternal ? "sponsored noopener noreferrer" : "noopener";
+
+      mount.innerHTML = imgSrc
+        ? `
+          <a href="${esc(href)}" target="_blank" rel="${rel}" class="promo-card promo-card-media">
+            <div class="promo-card-img-wrap">
+              <img src="${esc(imgSrc)}" alt="${esc(item.imageAlt || item.title)}" class="promo-card-img" loading="lazy" decoding="async">
+            </div>
+            <div class="promo-card-body">
+              ${eyebrow ? `<div class="promo-card-eyebrow">${esc(eyebrow)}</div>` : ""}
+              <div class="promo-card-title">${esc(item.title)}</div>
+              ${desc ? `<p class="promo-card-desc">${esc(desc)}</p>` : ""}
+              <div class="promo-card-footer">
+                ${highlight ? `<span class="promo-card-highlight">${esc(highlight)}</span>` : "<span></span>"}
+                <span class="promo-card-cta">${esc(cta)}</span>
+              </div>
+            </div>
+          </a>
+        `
+        : `
+          <a href="${esc(href)}" target="_blank" rel="${rel}" class="promo-card promo-card-text">
+            <div class="promo-card-main">
+              ${eyebrow ? `<div class="promo-card-eyebrow">${esc(eyebrow)}</div>` : ""}
+              <div class="promo-card-title">${esc(item.title)}</div>
+              ${desc ? `<p class="promo-card-desc">${esc(desc)}</p>` : ""}
+              ${highlight ? `<div class="promo-card-highlight">${esc(highlight)}</div>` : ""}
+            </div>
+            <span class="promo-card-cta">${esc(cta)}</span>
+          </a>
+        `;
+
+      mount.hidden = false;
+      observePromoImpression(mount, item.impressionUrl);
+    });
+  }
+
+  function renderFooter(opts) {
     const mount = document.getElementById("site-footer");
     if (!mount) return;
     mount.innerHTML = `
@@ -260,6 +405,9 @@ window.Aiprace = (function () {
         Otevřený kód a data: <a href="https://github.com/tangero/Aiprace" target="_blank" rel="noopener">github.com/tangero/Aiprace</a>
       </p>
     `;
+    if (!opts || opts.autoPromo !== false) {
+      renderPromo();
+    }
   }
 
   // ── Shared Profession Search Component ─────────────────────────────
@@ -486,6 +634,7 @@ Vyhodnoť prosím:
     debounce,
     renderNav,
     renderFooter,
+    renderPromo,
     mountSearch,
     renderSparklineHtml,
     openPromptDialog,
