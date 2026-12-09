@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Průvodce vaší pozicí — AI &amp; práce v ČR</title>
   <meta name="description" content="Pětikrokový průvodce pro zaměstnance: jak AI změní vaši profesi, co převezme, co zůstane lidem, odchody do důchodu vs. zahraniční pracovníci a plán rekvalifikace.">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div id="site-nav"></div>
@@ -38,7 +38,7 @@
 
   <footer id="site-footer"></footer>
 
-  <script src="common.js?v=3"></script>
+  <script src="common.js?v=4"></script>
   <script>
     (function () {
       "use strict";
@@ -295,6 +295,16 @@
                 <a href="https://narodnikvalifikace.cz" target="_blank" rel="noopener" class="btn-subtle">Národní soustava kvalifikací</a>
               </div>
             </div>
+            <div class="upskilling-coach-box">
+              <div>
+                <strong>Osobní AI kouč pro vaši rekvalifikaci (ChatGPT / Claude / Gemini)</strong>
+                <p>Připravili jsme hotový prompt se všemi českými daty o této pozici (mzda, trend míst, demografie, AI úkoly, nástroje i příbuzné profese). Vložte ho do ChatGPT nebo Claude a proberte krok za krokem zvýšení kvalifikace i konkrétní trénink práce s AI.</p>
+              </div>
+              <div class="upskilling-resource-links">
+                <button type="button" id="copy-coach-prompt" class="btn-accent">Zkopírovat prompt pro AI kouče</button>
+                <button type="button" id="open-coach-prompt" class="btn-subtle">Zobrazit celý prompt</button>
+              </div>
+            </div>
           </section>` : ""}
 
           <!-- STEP 5 -->
@@ -353,6 +363,25 @@
         mount.querySelector("#open-custom-prompt").addEventListener("click", () => {
           Aiprace.openPromptDialog(nspItem ? nspItem.t : occ.name, nspItem, occ);
         });
+
+        const copyCoachBtn = mount.querySelector("#copy-coach-prompt");
+        if (copyCoachBtn) {
+          copyCoachBtn.addEventListener("click", (e) => {
+            const btn = e.currentTarget;
+            const text = Aiprace.buildCareerCoachPrompt(nspItem ? nspItem.t : occ.name, nspItem, occ, u);
+            Aiprace.copyTextSafe(text).then(() => {
+              btn.textContent = "Zkopírováno — vložte do ChatGPT nebo Claude!";
+              setTimeout(() => (btn.textContent = "Zkopírovat prompt pro AI kouče"), 3000);
+            });
+          });
+        }
+
+        const openCoachBtn = mount.querySelector("#open-coach-prompt");
+        if (openCoachBtn) {
+          openCoachBtn.addEventListener("click", () => {
+            Aiprace.openCareerCoachDialog(nspItem ? nspItem.t : occ.name, nspItem, occ, u);
+          });
+        }
 
         Aiprace.renderPromo(mount.querySelector("#promo-slot"));
       }

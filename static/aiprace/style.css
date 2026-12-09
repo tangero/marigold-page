@@ -1343,6 +1343,29 @@ body > #caveats {
   border-radius: var(--radius-sm);
 }
 
+.upskilling-coach-box {
+  margin-top: 1rem;
+  padding: 1.1rem 1.25rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+.upskilling-coach-box strong,
+.upskilling-cz-resources strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--text-primary);
+}
+
+.upskilling-coach-box p,
+.upskilling-cz-resources p {
+  font-size: 0.87rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
 .upskilling-cz-resources h4 {
   font-size: 0.92rem;
   margin-bottom: 0.45rem;
@@ -2442,6 +2465,7 @@ dialog.prompt-dialog::backdrop {
   .task-box,
   .ctx-pill-card,
   .upskilling-card,
+  .upskilling-coach-box,
   .adjacent-card,
   .promo-card,
   .impact-tile,

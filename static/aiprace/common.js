@@ -655,6 +655,111 @@ Vyhodnoť prosím:
     dlg.showModal();
   }
 
+  function buildCareerCoachPrompt(occupationName, nspItem, occ, upskill) {
+    const exp = occ ? computeExposure(occ) : null;
+    const zone = occ ? getDynamicAttritionZone(occ) : "";
+    const zoneText = {
+      ticha_automatizace: "Tichá automatizace (vysoký podíl lidí 55+ — firmy spíš nebudou nahrazovat odchody do důchodu než hromadně propouštět)",
+      mlady_ai_obor: "Mladý AI obor (nízký podíl 55+ — odchody do důchodu změnu nevyrovnají, klíčové je posunout kvalifikaci)",
+      demograficky_nedostatek: "Vlna důchodů bez náhrady AI (vysoký podíl 55+, ale nízká expozice AI — dlouhodobý nedostatek lidí)",
+      stabilni: "Vyvážená demografie a nižší až střední tlak AI",
+    }[zone] || "—";
+
+    const lines = [
+      `Jsi zkušený kariérní poradce a praktický AI kouč pro český trh práce. Pomoz mi osobně naplánovat, jak se ve své profesi „${occupationName}“ naučit pracovat s AI, zvýšit si kvalifikaci (a mzdu), nebo se případně rozumně rekvalifikovat.`,
+      "",
+      "### DATA O MÉ PROFESI V ČESKÉ REPUBLICE (zdroj: ISPV/MPSV, ČSÚ, Eurostat, ÚP ČR, ILO 2025, Microsoft, Anthropic)",
+      `- Pozice: ${occupationName}${occ ? ` (kategorie CZ-ISCO ${occ.code}: ${occ.name})` : ""}`,
+    ];
+
+    if (nspItem && nspItem.c) {
+      lines.push(`- Popis dle Národní soustavy povolání (NSP.cz): ${nspItem.c}`);
+    }
+
+    if (occ) {
+      if (occ.employees) {
+        let trend = "";
+        if (occ.fte_diff_22_25 != null && occ.fte_pct_22_25 != null) {
+          const sign = occ.fte_diff_22_25 > 0 ? "+" : "";
+          trend = `; změna 2022–2025: ${sign}${fmtNum(occ.fte_diff_22_25)} míst (${sign}${occ.fte_pct_22_25.toFixed(1).replace(".", ",")} %)`;
+        }
+        lines.push(`- Počet zaměstnanců v ČR (ISPV): ${fmtNum(occ.employees)}${trend}`);
+      }
+      if (occ.median_salary) {
+        const qRange = (occ.salary_q1 && occ.salary_q3)
+          ? `, střední polovina bere ${fmtCZK(occ.salary_q1)} – ${fmtCZK(occ.salary_q3)}`
+          : "";
+        const meanStr = occ.mean_salary ? `, průměr ${fmtCZK(occ.mean_salary)}` : "";
+        const payTrend = occ.pay_cagr != null ? `, tempo růstu mezd ${occ.pay_cagr.toFixed(1).replace(".", ",")} % ročně` : "";
+        lines.push(`- Mzda v ČR (hrubá měsíční): medián ${fmtCZK(occ.median_salary)}${meanStr}${qRange}${payTrend}`);
+      }
+      if (occ.age55_pct != null) {
+        lines.push(`- Demografie: ${fmtPct(occ.age55_pct)} pracovníků je ve věku 55+ let → ${zoneText}`);
+      }
+      if (occ.osvc_pct != null) {
+        lines.push(`- Podíl OSVČ / podnikatelů v oboru (Eurostat): ${fmtPct(occ.osvc_pct)}`);
+      }
+      if (occ.up_vpm_dom != null || occ.up_uoz != null) {
+        const zkPart = occ.up_vpm_zk > 0 ? `, dalších ${fmtNum(occ.up_vpm_zk)} míst se zaměstnaneckou kartou pro cizince` : "";
+        lines.push(`- Trh práce ÚP ČR: ${fmtNum(occ.up_vpm_dom)} domácích volných míst${zkPart} vs. ${fmtNum(occ.up_uoz)} uchazečů`);
+      }
+
+      const scores = [];
+      if (exp != null) scores.push(`Triáda AI adaptace ČR: ${exp.toFixed(1).replace(".", ",")}/10`);
+      if (occ.ilo_2025 != null) scores.push(`ILO 2025 GenAI: ${occ.ilo_2025.toFixed(1).replace(".", ",")}/10`);
+      if (occ.ms_app != null) scores.push(`Microsoft Copilot v praxi: ${occ.ms_app.toFixed(1).replace(".", ",")} % činností`);
+      if (occ.anth_aug != null && occ.anth_auto != null) {
+        scores.push(`Anthropic praxe: ${Math.round(occ.anth_aug)} % pomoc / ${Math.round(occ.anth_auto)} % náhrada`);
+      }
+      if (scores.length) lines.push(`- Dopad AI: ${scores.join(" | ")}`);
+      if (occ.verdikt) lines.push(`- Souhrnný verdikt: ${occ.verdikt}`);
+
+      const autoTasks = occ.tasks_auto || [];
+      const augTasks = occ.tasks_aug || [];
+      const humanTasks = occ.tasks_human || [];
+      if (autoTasks.length) lines.push(`- Úkoly, které AI postupně přebírá: ${autoTasks.join("; ")}`);
+      if (augTasks.length) lines.push(`- Úkoly, kde AI pomáhá a zrychluje práci: ${augTasks.join("; ")}`);
+      if (humanTasks.length) lines.push(`- Kompetence, které zůstávají lidem: ${humanTasks.join("; ")}`);
+    }
+
+    if (upskill) {
+      const toolNames = (upskill.tools || []).flatMap(t => t.priklady_nastroju || []).slice(0, 8);
+      if (toolNames.length) lines.push(`- Doporučené AI nástroje pro obor: ${toolNames.join(", ")}`);
+      if (upskill.skills && upskill.skills.length) {
+        lines.push(`- Klíčové lidské dovednosti k rozvoji: ${upskill.skills.join("; ")}`);
+      }
+      if (upskill.course_topic) {
+        lines.push(`- Doporučené téma kurzu (lze využít dotaci ÚP ČR „MPSV Jsem v kurzu“): ${upskill.course_topic}`);
+      }
+      if (upskill.adjacent && upskill.adjacent.length) {
+        const adj = upskill.adjacent.slice(0, 4).map(a =>
+          `${a.name} (expozice ${Number(a.exposure).toFixed(1).replace(".", ",")}/10, medián ${fmtCZK(a.median_salary)})`
+        );
+        lines.push(`- Příbuzné odolnější profese v ČR: ${adj.join("; ")}`);
+      }
+    }
+
+    lines.push(
+      "",
+      "### JAK CHCI, ABYCHOM POSTUPOVALI",
+      "1. Nejdřív mi polož 4 stručné a konkrétní otázky (klidně v jednom bloku), abys pochopil mou reálnou situaci: kolik let mám praxe, co přesně dělám většinu pracovního týdne, v jaké části mzdového rozpětí se pohybuji (a jaký je můj cíl) a kolik hodin týdně mohu věnovat učení.",
+      "2. Po mých odpovědích mi sestav praktický, realistický plán na míru pro české prostředí rozdělený do tří částí:",
+      "   a) **Jak se dostat mezi horních 25 % v mé současné profesi pomocí AI** — konkrétní pracovní postupy, které mám začít používat s AI hned tento týden, aby mi vzrostla hodnota na trhu práce.",
+      "   b) **4týdenní praktický trénink s AI** — každý týden 1 konkrétní cvičení na mých reálných úkolech (žádná obecná teorie).",
+      "   c) **Rekvalifikace nebo posun vedle** — upřímně zhodnoť, zda mi stačí rozšířit dovednosti v mém oboru, nebo má smysl přejít do některé z příbuzných odolnějších profesí a jaký konkrétní kurz (včetně dotovaných kurzů MPSV „Jsem v kurzu“) hledat.",
+      "Piš česky, věcně, bez frází a korporátního balastu."
+    );
+
+    return lines.join("\n");
+  }
+
+  function openCareerCoachDialog(occupationName, nspItem, occ, upskill) {
+    const dlg = ensurePromptDialog();
+    dlg.querySelector("#llm-prompt-title").textContent = `AI kariérní kouč: ${occupationName}`;
+    dlg.querySelector("#llm-prompt-text").value = buildCareerCoachPrompt(occupationName, nspItem, occ, upskill);
+    dlg.showModal();
+  }
+
   return {
     DEFAULT_WEIGHTS,
     ISCO_MAJOR_NAMES,
@@ -680,5 +785,7 @@ Vyhodnoť prosím:
     mountSearch,
     renderSparklineHtml,
     openPromptDialog,
+    buildCareerCoachPrompt,
+    openCareerCoachDialog,
   };
 })();
