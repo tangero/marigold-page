@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Průvodce vaší pozicí — AI &amp; práce v ČR</title>
   <meta name="description" content="Pětikrokový průvodce pro zaměstnance: jak AI změní vaši profesi, co převezme, co zůstane lidem, odchody do důchodu vs. zahraniční pracovníci a plán rekvalifikace.">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div id="site-nav"></div>
@@ -276,9 +276,21 @@
                   </div>
                 `).join("")}
               </div>
-              <div class="upskilling-card">
-                <h4>Dovednosti, ve kterých AI neporazí člověka</h4>
-                <ul>${(u.skills || []).map(s => `<li>${Aiprace.esc(s)}</li>`).join("")}</ul>
+              <div class="upskilling-right-col">
+                <div class="upskilling-card">
+                  <h4>Dovednosti, ve kterých AI neporazí člověka</h4>
+                  <ul>${(u.skills || []).map(s => `<li>${Aiprace.esc(s)}</li>`).join("")}</ul>
+                </div>
+                <div class="upskilling-coach-box">
+                  <div>
+                    <strong>Osobní AI kouč pro vaši rekvalifikaci (ChatGPT / Claude / Gemini)</strong>
+                    <p>Hotový prompt se všemi českými daty o této pozici (mzda, trend míst, demografie, AI úkoly, nástroje i příbuzné profese). Vložte ho do ChatGPT nebo Claude a proberte krok za krokem zvýšení kvalifikace i trénink práce s AI.</p>
+                  </div>
+                  <div class="upskilling-resource-links">
+                    <button type="button" id="copy-coach-prompt" class="btn-accent">Zkopírovat prompt pro AI kouče</button>
+                    <button type="button" id="open-coach-prompt" class="btn-subtle">Zobrazit celý prompt</button>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="upskilling-card upskilling-plan">
@@ -293,16 +305,6 @@
               <div class="upskilling-resource-links">
                 <a href="https://www.mpsv.cz/jsem-v-kurzu" target="_blank" rel="noopener" class="btn-accent">Kurzy MPSV (Jsem v kurzu) →</a>
                 <a href="https://narodnikvalifikace.cz" target="_blank" rel="noopener" class="btn-subtle">Národní soustava kvalifikací</a>
-              </div>
-            </div>
-            <div class="upskilling-coach-box">
-              <div>
-                <strong>Osobní AI kouč pro vaši rekvalifikaci (ChatGPT / Claude / Gemini)</strong>
-                <p>Připravili jsme hotový prompt se všemi českými daty o této pozici (mzda, trend míst, demografie, AI úkoly, nástroje i příbuzné profese). Vložte ho do ChatGPT nebo Claude a proberte krok za krokem zvýšení kvalifikace i konkrétní trénink práce s AI.</p>
-              </div>
-              <div class="upskilling-resource-links">
-                <button type="button" id="copy-coach-prompt" class="btn-accent">Zkopírovat prompt pro AI kouče</button>
-                <button type="button" id="open-coach-prompt" class="btn-subtle">Zobrazit celý prompt</button>
               </div>
             </div>
           </section>` : ""}
