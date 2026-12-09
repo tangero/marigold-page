@@ -210,7 +210,14 @@ window.Aiprace = (function () {
 
     mount.innerHTML = `
       <nav class="site-nav-inner" aria-label="Hlavní navigace">
-        <a href="index.html" class="site-brand">AI &amp; práce v ČR</a>
+        <div class="site-brand-group">
+          <a href="https://www.marigold.cz/" class="marigold-brand" title="Marigold.cz — Technologie a Svět">
+            <img src="marigold-logo.png" alt="Marigold.cz" width="22" height="22" class="marigold-logo-img">
+            <span>Marigold.cz</span>
+          </a>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <a href="index.html" class="site-brand">AI &amp; práce v ČR</a>
+        </div>
         <div class="site-nav-links">
           ${NAV_ITEMS.map(item => `
             <a href="${item.href}" class="site-nav-link ${item.id === activeId ? "active" : ""}"
@@ -318,14 +325,24 @@ window.Aiprace = (function () {
   function renderPromo(targetEl) {
     let mount = targetEl || document.getElementById("promo-slot");
     if (!mount) {
-      const footer = document.getElementById("site-footer");
-      if (!footer || !footer.parentNode) return;
-      mount = document.createElement("section");
-      mount.id = "promo-slot";
-      mount.className = "promo-slot-section";
-      mount.setAttribute("aria-label", "Doporučený workshop nebo akce");
-      mount.hidden = true;
-      footer.parentNode.insertBefore(mount, footer);
+      const header = document.querySelector("header");
+      if (header && header.parentNode) {
+        mount = document.createElement("section");
+        mount.id = "promo-slot";
+        mount.className = "promo-slot-section promo-slot-top";
+        mount.setAttribute("aria-label", "Doporučený workshop nebo akce");
+        mount.hidden = true;
+        header.parentNode.insertBefore(mount, header.nextSibling);
+      } else {
+        const footer = document.getElementById("site-footer");
+        if (!footer || !footer.parentNode) return;
+        mount = document.createElement("section");
+        mount.id = "promo-slot";
+        mount.className = "promo-slot-section";
+        mount.setAttribute("aria-label", "Doporučený workshop nebo akce");
+        mount.hidden = true;
+        footer.parentNode.insertBefore(mount, footer);
+      }
     }
 
     fetchActivePromo().then(item => {
@@ -391,21 +408,44 @@ window.Aiprace = (function () {
     const mount = document.getElementById("site-footer");
     if (!mount) return;
     mount.innerHTML = `
-      <p>
-        Zdroje dat:
-        <a href="https://data.mpsv.cz/web/data/ispv-zamestnani" target="_blank" rel="noopener">ISPV/MPSV</a> ·
-        <a href="https://data.csu.gov.cz" target="_blank" rel="noopener">ČSÚ (Sčítání 2021)</a> ·
-        <a href="https://ec.europa.eu/eurostat" target="_blank" rel="noopener">Eurostat LFS</a> ·
-        <a href="https://data.mpsv.cz/portal" target="_blank" rel="noopener">Úřad práce ČR</a> ·
-        <a href="https://nsp.cz" target="_blank" rel="noopener">NSP.cz</a> ·
-        <a href="https://github.com/pgmyrek/2025_GenAI_scores_ISCO08" target="_blank" rel="noopener">ILO 2025</a> ·
-        <a href="https://github.com/microsoft/working-with-ai" target="_blank" rel="noopener">Microsoft</a> ·
-        <a href="https://huggingface.co/datasets/Anthropic/EconomicIndex" target="_blank" rel="noopener">Anthropic</a>
-      </p>
-      <p>
-        Autor projektu: <strong>Patrick Zandl</strong> (<a href="https://www.marigold.cz/item/jak-moc-je-vas-business-ai-tokenizovatelny/" target="_blank" rel="noopener">Marigold.cz</a> · Zandl AI Therapy Company) ·
-        Otevřený kód a data: <a href="https://github.com/tangero/Aiprace" target="_blank" rel="noopener">github.com/tangero/Aiprace</a>
-      </p>
+      <div class="footer-marigold-links">
+        <div class="footer-col">
+          <span class="footer-col-title">Projekty Marigold.cz</span>
+          <a href="https://www.marigold.cz/">Marigold.cz</a>
+          <a href="https://www.vibecoding.cz/">VibeCoding.cz</a>
+          <a href="https://www.aivefirmach.cz/">AI ve firmách</a>
+          <a href="https://www.topflix.cz/">TopFlix.cz</a>
+          <a href="https://www.3gpp-explorer.com/">3GPP Explorer</a>
+          <a href="https://www.zitraslavni.cz/">Zítraslavní.cz</a>
+        </div>
+        <div class="footer-col">
+          <span class="footer-col-title">Kurzy, workshopy &amp; další</span>
+          <a href="https://skola.prolnuto.cz/">Kurz AI zdarma</a>
+          <a href="https://www.vibecoding.cz/workshopy/">Workshopy Claude Code</a>
+          <a href="https://zandl.substack.com/">Patrickův newsletter</a>
+          <a href="https://www.mailpromo.cz/">Reklama v newsletteru</a>
+          <a href="https://www.kronium.eu/">Kronium.eu</a>
+          <a href="https://www.vybavenidoprirody.com/">Vybavení do přírody</a>
+        </div>
+      </div>
+      <div class="footer-meta">
+        <p>
+          Zdroje dat:
+          <a href="https://data.mpsv.cz/web/data/ispv-zamestnani" target="_blank" rel="noopener">ISPV/MPSV</a> ·
+          <a href="https://data.csu.gov.cz" target="_blank" rel="noopener">ČSÚ (Sčítání 2021)</a> ·
+          <a href="https://ec.europa.eu/eurostat" target="_blank" rel="noopener">Eurostat LFS</a> ·
+          <a href="https://data.mpsv.cz/portal" target="_blank" rel="noopener">Úřad práce ČR</a> ·
+          <a href="https://nsp.cz" target="_blank" rel="noopener">NSP.cz</a> ·
+          <a href="https://github.com/pgmyrek/2025_GenAI_scores_ISCO08" target="_blank" rel="noopener">ILO 2025</a> ·
+          <a href="https://github.com/microsoft/working-with-ai" target="_blank" rel="noopener">Microsoft</a> ·
+          <a href="https://huggingface.co/datasets/Anthropic/EconomicIndex" target="_blank" rel="noopener">Anthropic</a>
+        </p>
+        <p>
+          &copy; ${new Date().getFullYear()} <strong>Patrick Zandl</strong> ·
+          <a href="https://www.marigold.cz/">Marigold.cz</a> · Zandl AI Therapy Company ·
+          Otevřený kód a data: <a href="https://github.com/tangero/Aiprace" target="_blank" rel="noopener">github.com/tangero/Aiprace</a>
+        </p>
+      </div>
     `;
     if (!opts || opts.autoPromo !== false) {
       renderPromo();
