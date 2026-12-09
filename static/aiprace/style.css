@@ -2185,6 +2185,10 @@ dialog.prompt-dialog::backdrop {
   overflow: hidden;
 }
 
+.promo-card-media.promo-is-series .promo-card-img-wrap {
+  aspect-ratio: 1.91 / 1;
+}
+
 .promo-card-img {
   width: 100%;
   height: 100%;
@@ -2355,6 +2359,9 @@ dialog.prompt-dialog::backdrop {
   .ctx-pill-card,
   .upskilling-card,
   .adjacent-card,
+  .promo-card,
+  .impact-tile,
+  .bench-item,
   dialog.prompt-dialog {
     border: 1px solid CanvasText;
     background: Canvas;

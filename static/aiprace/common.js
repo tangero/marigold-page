@@ -344,16 +344,18 @@ window.Aiprace = (function () {
         ].filter(Boolean).join(" · ");
       const desc = item.bannerDescription || item.description || "";
       const cta = item.ctaLabel || (item.isPaid ? "Přihlásit se →" : "Více →");
+      const todayIso = new Date().toISOString().slice(0, 10);
       const highlight = item.highlight || (
-        !item.isAd && item.earlyBirdPrice && item.earlyBirdDeadline
+        !item.isAd && item.earlyBirdPrice && item.earlyBirdDeadline && item.earlyBirdDeadline >= todayIso
           ? `Early bird do ${formatPromoDate(item.earlyBirdDeadline)}`
           : ""
       );
       const rel = item.isAd && !item.isInternal ? "sponsored noopener noreferrer" : "noopener";
+      const seriesCls = item.isAd ? "" : " promo-is-series";
 
       mount.innerHTML = imgSrc
         ? `
-          <a href="${esc(href)}" target="_blank" rel="${rel}" class="promo-card promo-card-media">
+          <a href="${esc(href)}" target="_blank" rel="${rel}" class="promo-card promo-card-media${seriesCls}">
             <div class="promo-card-img-wrap">
               <img src="${esc(imgSrc)}" alt="${esc(item.imageAlt || item.title)}" class="promo-card-img" loading="lazy" decoding="async">
             </div>
