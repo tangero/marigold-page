@@ -1231,6 +1231,17 @@ body > #caveats {
 .task-box-auto { border-top-color: var(--red); }
 .task-box-aug { border-top-color: var(--yellow); }
 .task-box-human { border-top-color: var(--green); }
+.task-box-signals { border-top-color: var(--accent, var(--border-strong)); margin-top: 1rem; }
+
+.v3-strip { margin-top: 1rem; }
+
+.upskilling-audience {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.upskilling-audience .upskilling-card p { margin: 0; }
 
 .task-box h4 {
   font-size: 0.92rem;
@@ -1259,6 +1270,11 @@ body > #caveats {
   border-radius: var(--radius-sm);
 }
 
+.ctx-pill-label,
+.ctx-pill-val,
+.ctx-pill-sub {
+  display: block;
+}
 .ctx-pill-label {
   font-size: 0.75rem;
   text-transform: uppercase;

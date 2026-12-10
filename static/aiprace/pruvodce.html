@@ -78,6 +78,37 @@
         const exp = Aiprace.computeExposure(occ);
         const expColor = Aiprace.exposureColor(exp);
         const u = upskillMap[occ.code] || null;
+        const HORIZON_LABEL = { brzy: "Brzy (do 3 let)", stredne: "Středně (3–7 let)", dlouhodobe: "Dlouhodobě (přes 7 let)" };
+        const JOBS_LABEL = { pokles: "Spíš ubude", beze_zmeny: "Spíš beze změny", rust: "Spíš přibude" };
+        const JUNIOR_LABEL = { vyssi: "Víc než zkušené", stejny: "Stejně jako zkušené", nizsi: "Méně než zkušené" };
+        const tokD = occ.tok_digitalni, tokF = occ.tok_fyzicka;
+        const pressureNote = tokD == null || tokF == null ? ""
+          : tokF > tokD ? "Tlak přichází hlavně od strojů: robotů, kiosků, automatických linek či autonomních vozidel."
+          : tokD > tokF ? "Tlak přichází hlavně od softwaru a AI modelů, které zpracují informace."
+          : "Tlak přichází od softwaru i strojů zhruba stejně.";
+        const v3Html = occ.horizont ? `
+            <div class="detail-context-strip v3-strip" style="margin-bottom:1rem;">
+              <div class="ctx-pill-card">
+                <span class="ctx-pill-label">Kdy se změna projeví</span>
+                <span class="ctx-pill-val">${Aiprace.esc(HORIZON_LABEL[occ.horizont] || occ.horizont)}</span>
+                <span class="ctx-pill-sub">${u && u.horizont_brzda ? `Co ji brzdí: ${Aiprace.esc(u.horizont_brzda)}` : ""}${occ.horizont_shoda === false ? " Modely se v odhadu horizontu neshodly." : ""}</span>
+              </div>
+              <div class="ctx-pill-card">
+                <span class="ctx-pill-label">Odkud tlak přichází</span>
+                <span class="ctx-pill-val">Software ${tokD ?? "—"}/10 · stroje ${tokF ?? "—"}/10</span>
+                <span class="ctx-pill-sub">${pressureNote}</span>
+              </div>
+              <div class="ctx-pill-card">
+                <span class="ctx-pill-label">Počet míst v profesi</span>
+                <span class="ctx-pill-val">${Aiprace.esc(JOBS_LABEL[occ.dopad_na_pocet_mist] || "—")}</span>
+                <span class="ctx-pill-sub">${u && u.duvod_pocet_mist ? Aiprace.esc(u.duvod_pocet_mist) : ""}</span>
+              </div>
+              <div class="ctx-pill-card">
+                <span class="ctx-pill-label">Začínající to zasáhne</span>
+                <span class="ctx-pill-val">${Aiprace.esc(JUNIOR_LABEL[occ.dopad_na_zacinajici] || "—")}</span>
+                <span class="ctx-pill-sub">${u && u.duvod_zacinajici ? Aiprace.esc(u.duvod_zacinajici) : ""}</span>
+              </div>
+            </div>` : "";
         const zone = Aiprace.getDynamicAttritionZone(occ);
         const retEst = (occ.employees && occ.age55_pct != null)
           ? Math.round(occ.employees * occ.age55_pct / 100)
@@ -184,6 +215,7 @@
                 <p>${Aiprace.esc(occ.verdikt || occ.reasoning || "Hodnocení není k dispozici.")}</p>
               </div>
             </div>
+            ${v3Html}
             <div class="detail-benchmarks" style="margin-bottom:0;">
               <h3>Srovnání napříč studiemi a reálnou praxí</h3>
               <p class="bench-intro">Každý graf měří dopad AI z jiného úhlu — od teoretického potenciálu až po to, jak lidé AI v této profesi reálně používají.</p>
@@ -215,6 +247,11 @@
                 <ul>${(occ.co_zustane_lidem || []).map(x => `<li>${Aiprace.esc(x)}</li>`).join("") || "<li>Viz vlastní AI prompt v Kroku 5</li>"}</ul>
               </div>
             </div>
+            ${u && (u.varovne_signaly || []).length ? `
+              <div class="task-box task-box-signals">
+                <h4>Podle čeho poznáte, že změna přichází i k vám</h4>
+                <ul>${u.varovne_signaly.map(x => `<li>${Aiprace.esc(x)}</li>`).join("")}</ul>
+              </div>` : ""}
           </section>
 
           <!-- STEP 3 -->
@@ -255,7 +292,7 @@
                 <div class="ctx-pill-card">
                   <span class="ctx-pill-label">OSVČ v hlavní třídě CZ-ISCO ${Aiprace.esc(String(occ.code || "").slice(0, 1))} (Eurostat)</span>
                   <span class="ctx-pill-val">${Aiprace.fmtPct(occ.osvc_pct)} pracujících${osvcMajor && osvcMajor.osvc_thous != null ? ` (${Aiprace.fmtNum(Math.round(osvcMajor.osvc_thous * 1000))} lidí)` : ""}</span>
-                  <span class="ctx-pill-sub">${osvcMajor && osvcMajor.osvc_chg_22_25_pct != null ? `Počet OSVČ 2022→2025: ${Aiprace.fmtPct(osvcMajor.osvc_chg_22_25_pct, true)}. ` : ""}${occ.osvc_pct >= 20 ? "Vysoký podíl OSVČ — data ISPV pokrývají jen zaměstnance, AI se OSVČ dotkne stejně." : "Převážně zaměstnanecký obor s dobrým pokrytím v ISPV."}</span>
+                  <span class="ctx-pill-sub">${osvcMajor && osvcMajor.osvc_chg_22_25_pct != null ? `Počet OSVČ 2022→2025: ${Aiprace.fmtPct(osvcMajor.osvc_chg_22_25_pct, true)}. ` : ""}${u && u.dopad_osvc ? Aiprace.esc(u.dopad_osvc) : (occ.osvc_pct >= 20 ? "Vysoký podíl OSVČ — data ISPV pokrývají jen zaměstnance, AI se OSVČ dotkne stejně." : "Převážně zaměstnanecký obor s dobrým pokrytím v ISPV.")}</span>
                 </div>
               </div>
             ` : ""}
@@ -299,6 +336,11 @@
               <h4>Praktický plán na prvních 30 dní</h4>
               <ol>${(u.plan_30d || []).map(s => `<li>${Aiprace.esc(s)}</li>`).join("")}</ol>
             </div>
+            ${u.pro_osvc || u.pro_zacinajici ? `
+              <div class="upskilling-audience">
+                ${u.pro_osvc ? `<div class="upskilling-card"><h4>Pokud podnikáte jako OSVČ</h4><p>${Aiprace.esc(u.pro_osvc)}</p></div>` : ""}
+                ${u.pro_zacinajici ? `<div class="upskilling-card"><h4>Pokud v oboru začínáte</h4><p>${Aiprace.esc(u.pro_zacinajici)}</p></div>` : ""}
+              </div>` : ""}
             <div class="upskilling-cz-resources">
               <div>
                 <strong>Dotované vzdělávání v ČR — MPSV „Jsem v kurzu“</strong>
