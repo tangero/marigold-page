@@ -17,7 +17,7 @@
       <div class="header-text">
         <h1>Kde v Česku pracovních míst přibývá a kde ubývá — a proč</h1>
         <p class="subtitle">
-          Skutečná 3letá změna počtu zaměstnanců (ISPV 2022→2025, pouze profese s ≥ 3 000 lidmi a spolehlivým odhadem) propojená s ČSÚ, Úřadem práce ČR a Eurostatem.
+          Skutečná 3letá změna počtu zaměstnanců (ISPV 2022→2025, pouze profese s ≥ 3 000 lidmi a spolehlivým odhadem bez skoku v řadě) propojená s ČSÚ, Úřadem práce ČR a Eurostatem.
         </p>
       </div>
     </div>
@@ -101,6 +101,7 @@
           rust_navzdory_ai: ["Růst navzdory AI expozici", "cause-demo"],
           rust_poptavky: ["Rostoucí poptávka v ČR", "cause-demo"],
           strukturalni_pokles: ["Strukturální pokles", ""],
+          zlom_v_datech: ["Zlom v řadě ISPV", ""],
         };
         const [lbl, cls] = map[occ.trend_cause] || ["", ""];
         const parts = [];
@@ -114,7 +115,8 @@
       function renderTrends() {
         let eligible = data.occupations.filter(o =>
           o.has_full_22_25 && o.fte_diff_22_25 != null && o.employees >= 3000 &&
-          o.ispv_quality !== "C" && o.ispv_quality !== "(A)"
+          o.ispv_quality !== "C" && o.ispv_quality !== "(A)" &&
+          !o.ispv_break_year
         );
         if (trendsAiFilter === "high") eligible = eligible.filter(o => (Aiprace.computeExposure(o) ?? 0) >= 6.0);
         else if (trendsAiFilter === "low") eligible = eligible.filter(o => (Aiprace.computeExposure(o) ?? 10) < 4.5);

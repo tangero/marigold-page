@@ -16,7 +16,7 @@
       <div class="header-text">
         <h1>Tichá automatizace, odchody do důchodu a zahraniční pracovníci</h1>
         <p class="subtitle">
-          Spojení AI expozice s věkovou strukturou pracovníků (ČSÚ Sčítání 2021, podíl 55+ let) a strukturou volných míst pro cizince (Úřad práce ČR, 11/2026).
+          Spojení AI expozice s věkovou strukturou pracovníků (ČSÚ Sčítání 2021, podíl 55+ let za 2místné skupiny CZ-ISCO — u jednotlivých profesí jde o odhad) a strukturou volných míst pro cizince (Úřad práce ČR).
         </p>
       </div>
     </div>
@@ -43,7 +43,7 @@
     <div class="section-header-row">
       <div>
         <h2>Kde dnes český trh stojí na zahraničních pracovnících (zaměstnanecké karty ÚP ČR)</h2>
-        <p class="section-subtitle">K 30. 11. 2026 tvoří 67 % všech volných míst na ÚP ČR pozice se zaměstnaneckou kartou pro cizince. U většiny těchto profesí má AI nízký až střední dopad — chybějící lidi bude obtížné nahradit jen softwarem.</p>
+        <p class="section-subtitle" id="foreign-subtitle">Podíl volných míst na ÚP ČR, které jsou nabízené se zaměstnaneckou kartou pro cizince. U většiny těchto profesí má AI nízký až střední dopad — chybějící lidi bude obtížné nahradit jen softwarem.</p>
       </div>
     </div>
     <div id="foreign-table-wrap" class="attrition-table-wrap" style="margin-top:1rem;"></div>
@@ -70,20 +70,22 @@
         const sumEmp = (a) => a.reduce((s, o) => s + (o.employees || 0), 0);
         const sumRet = (a) => a.reduce((s, o) => s + Math.round((o.employees || 0) * (o.age55_pct || 0) / 100), 0);
 
+        const T = Aiprace.ATTRITION;
+        const fmt1 = (v) => String(v).replace(".", ",");
         const defs = [
           {
             key: "ticha_automatizace", cls: "attrition-card-ticha",
-            title: "Tichá automatizace (AI 6+ & 55+ ≥ 15 %)",
+            title: `Tichá automatizace (AI ${fmt1(T.exposure_high)}+ & 55+ ≥ ${fmt1(T.age55_high)} %)`,
             desc: `Firmy zřejmě nebudou hromadně propouštět, ale přestanou nahrazovat odchody do důchodu (~${Aiprace.fmtNum(sumRet(groups.ticha_automatizace))} lidí 55+ v ${groups.ticha_automatizace.length} profesích).`,
           },
           {
             key: "mlady_ai_obor", cls: "attrition-card-mlady",
-            title: "Mladé AI obory (AI 6+ & 55+ < 15 %)",
+            title: `Mladé AI obory (AI ${fmt1(T.exposure_high)}+ & 55+ < ${fmt1(T.age55_high)} %)`,
             desc: `Vysoký vliv AI, ale málo odchodů do důchodu (~${Aiprace.fmtNum(sumRet(groups.mlady_ai_obor))} lidí 55+ ve ${groups.mlady_ai_obor.length} profesích). Změnu musí pokrýt rekvalifikace.`,
           },
           {
             key: "demograficky_nedostatek", cls: "attrition-card-demo",
-            title: "Vlna důchodů bez AI (AI < 5,5 & 55+ ≥ 17 %)",
+            title: `Vlna důchodů bez AI (AI < ${fmt1(T.exposure_low)} & 55+ ≥ ${fmt1(T.age55_very_high)} %)`,
             desc: `Silné ročníky odcházejí (~${Aiprace.fmtNum(sumRet(groups.demograficky_nedostatek))} lidí 55+ ve ${groups.demograficky_nedostatek.length} profesích), ale AI tyto práce nenahradí — hrozí nedostatek lidí.`,
           },
         ];
@@ -192,6 +194,13 @@
 
       Aiprace.loadCoreData().then(d => {
         data = d;
+        const m = d.metadata || {};
+        if (m.up_vpm_zk_share_pct != null) {
+          const [y, mo, day] = String(m.up_month || "").split("-");
+          const when = y && mo && day ? `K ${Number(day)}. ${Number(mo)}. ${y}` : "Aktuálně";
+          document.getElementById("foreign-subtitle").textContent =
+            `${when} tvoří ${Aiprace.fmtPct(m.up_vpm_zk_share_pct)} všech volných míst na ÚP ČR pozice se zaměstnaneckou kartou pro cizince. U většiny těchto profesí má AI nízký až střední dopad — chybějící lidi bude obtížné nahradit jen softwarem.`;
+        }
         renderAttrition();
         renderForeignTable();
       });

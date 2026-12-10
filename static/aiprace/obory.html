@@ -62,8 +62,10 @@
     <ul>
       <li><strong>Expozice ≠ eliminace.</strong> Skóre měří míru vystavení vlivu AI, ne predikci zániku pracovních míst.</li>
       <li><strong>Multi-model konsenzus.</strong> Každá profese je hodnocena nezávislými LLM modely nad reálnými českými popisy z NSP.cz a úkoly ILO ISCO-08 (korelace s ILO 2025: <code>r = 0,762</code>).</li>
-      <li><strong>ISPV pokrývá zaměstnance v ČR</strong> (3,56 mil. FTE); OSVČ (~755 tis.) a dohody pod 30 hod./týden nejsou v ISPV zahrnuty, proto doplňujeme podíl OSVČ z Eurostat LFS.</li>
-      <li><strong>Úřad práce ČR:</strong> 67 % volných míst jsou zaměstnanecké karty pro cizince — v celém webu je vždy oddělujeme od domácích volných míst.</li>
+      <li id="caveat-osvc"><strong>ISPV pokrývá zaměstnance v ČR</strong> (přepočtené úvazky); OSVČ a dohody pod 30 hod./týden v ISPV nejsou, proto doplňujeme počty a vývoj OSVČ z Eurostat LFS. Ten je publikuje jen za 10 hlavních tříd CZ-ISCO, ne za jednotlivé profese.</li>
+      <li id="caveat-up"><strong>Úřad práce ČR:</strong> část volných míst tvoří zaměstnanecké karty pro cizince — v celém webu je vždy oddělujeme od domácích volných míst.</li>
+      <li><strong>Věk 55+</strong> pochází ze Sčítání 2021 za 2místné skupiny CZ-ISCO; u jednotlivých profesí jde o odhad. Hranice „vysokého podílu“ se odvozuje od průměru celé ekonomiky.</li>
+      <li><strong>Zlomy v řadách ISPV.</strong> Meziroční skok počtu zaměstnanců o více než 30 % bereme jako změnu vzorku nebo zařazení, ne jako skutečný vývoj, a takové profese z žebříčků trendů vyřazujeme.</li>
     </ul>
   </section>
 
@@ -132,10 +134,22 @@
           s.fte += o.fte_thous || 0;
         }
         const sList = Object.values(sectors).sort((a, b) => a.code.localeCompare(b.code));
+        const meta = data.metadata || {};
+        const osvcBy = meta.osvc_by_major || {};
+        if (meta.osvc_total_thous_2025 != null) {
+          document.getElementById("caveat-osvc").innerHTML =
+            `<strong>ISPV pokrývá zaměstnance v ČR</strong> (${Aiprace.fmtNum(Math.round((meta.total_fte_thousands || 0) * 1000))} přepočtených úvazků). ` +
+            `OSVČ (${Aiprace.fmtNum(Math.round(meta.osvc_total_thous_2025 * 1000))} lidí v roce 2025, z toho ${Aiprace.fmtNum(Math.round((meta.osvc_ns_total_thous_2025 || 0) * 1000))} bez zaměstnanců) ` +
+            `a dohody pod 30 hod./týden v ISPV nejsou, proto doplňujeme počty a vývoj OSVČ z Eurostat LFS — jen za 10 hlavních tříd CZ-ISCO, jemnější členění se nepublikuje.`;
+        }
+        if (meta.up_vpm_zk_share_pct != null) {
+          document.getElementById("caveat-up").innerHTML =
+            `<strong>Úřad práce ČR:</strong> ${Aiprace.fmtPct(meta.up_vpm_zk_share_pct)} volných míst jsou zaměstnanecké karty pro cizince — v celém webu je vždy oddělujeme od domácích volných míst.`;
+        }
         document.getElementById("sectors-table-container").innerHTML = `
           <table class="sectors-table">
             <thead><tr>
-              <th>Obor (CZ-ISCO)</th><th>Profesí</th><th>Zaměstnanců</th><th>Podíl OSVČ</th>
+              <th>Obor (CZ-ISCO)</th><th>Profesí</th><th>Zaměstnanců</th><th>OSVČ (Eurostat)</th><th>OSVČ 2022→2025</th>
               <th>Vážený medián mzdy</th><th>Mzdy/měs.</th><th>Prům. expozice</th>
             </tr></thead>
             <tbody>
@@ -144,7 +158,9 @@
                 const col = Aiprace.exposureColor(avgE);
                 return `<tr>
                   <td><span class="sector-exposure-bar" style="width:${Math.round(avgE * 10)}px;background:${col}"></span>${s.code} ${Aiprace.esc(s.name)}</td>
-                  <td>${s.count}</td><td>${Aiprace.fmtNum(s.emp)}</td><td>${Aiprace.fmtPct(s.osvc)}</td>
+                  <td>${s.count}</td><td>${Aiprace.fmtNum(s.emp)}</td>
+                  <td>${osvcBy[s.code] && osvcBy[s.code].osvc_thous != null ? `${Aiprace.fmtNum(Math.round(osvcBy[s.code].osvc_thous * 1000))} <span style="white-space:nowrap">(${Aiprace.fmtPct(osvcBy[s.code].osvc_pct)})</span>` : Aiprace.fmtPct(s.osvc)}</td>
+                  <td>${osvcBy[s.code] && osvcBy[s.code].osvc_chg_22_25_pct != null ? Aiprace.fmtPct(osvcBy[s.code].osvc_chg_22_25_pct, true) : "–"}</td>
                   <td>${Aiprace.fmtCZK(s.salEmp > 0 ? s.wage / s.salEmp : 0)}</td>
                   <td>${fmtWage(s.wage)}</td>
                   <td style="color:${col};font-weight:700">${avgE.toFixed(1).replace(".", ",")}/10</td>

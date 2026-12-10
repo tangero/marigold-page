@@ -74,6 +74,7 @@
       }
 
       function renderGuide(occ, nspItem) {
+        const osvcMajor = (coreData && coreData.metadata && coreData.metadata.osvc_by_major || {})[String(occ.code || "").slice(0, 1)] || null;
         const exp = Aiprace.computeExposure(occ);
         const expColor = Aiprace.exposureColor(exp);
         const u = upskillMap[occ.code] || null;
@@ -236,12 +237,13 @@
               <div class="detail-stat detail-stat-spark">
                 <span class="detail-stat-label">Vývoj počtu míst 2022–2025</span>
                 <div>${Aiprace.renderSparklineHtml(occ.history)}</div>
+                ${occ.ispv_break_year ? `<span class="detail-stat-sub">Pozor: v roce ${occ.ispv_break_year} je v řadě ISPV skok o více než 30 % — spíš změna vzorku nebo zařazení než skutečný vývoj.</span>` : ""}
               </div>
             </div>
             ${!occ.is_estimate ? `
               <div class="detail-context-strip" style="margin-bottom:0;">
                 <div class="ctx-pill-card">
-                  <span class="ctx-pill-label">Odchody do důchodu (ČSÚ 55+)</span>
+                  <span class="ctx-pill-label">Odchody do důchodu (ČSÚ 55+, skupina CZ-ISCO ${Aiprace.esc(String(occ.code || "").slice(0, 2))}, Sčítání 2021)</span>
                   <span class="ctx-pill-val">${Aiprace.fmtPct(occ.age55_pct)}${retEst ? ` (~${Aiprace.fmtNum(retEst)} lidí)` : ""}</span>
                   <span class="ctx-pill-sub">${zoneExplain}</span>
                 </div>
@@ -251,9 +253,9 @@
                   <span class="ctx-pill-sub">${foreignExplain}</span>
                 </div>
                 <div class="ctx-pill-card">
-                  <span class="ctx-pill-label">Podíl OSVČ v třídě (Eurostat)</span>
-                  <span class="ctx-pill-val">${Aiprace.fmtPct(occ.osvc_pct)}</span>
-                  <span class="ctx-pill-sub">${occ.osvc_pct >= 20 ? "Vysoký podíl OSVČ — data ISPV pokrývají jen zaměstnance." : "Převážně zaměstnanecký obor s dobrým pokrytím v ISPV."}</span>
+                  <span class="ctx-pill-label">OSVČ v hlavní třídě CZ-ISCO ${Aiprace.esc(String(occ.code || "").slice(0, 1))} (Eurostat)</span>
+                  <span class="ctx-pill-val">${Aiprace.fmtPct(occ.osvc_pct)} pracujících${osvcMajor && osvcMajor.osvc_thous != null ? ` (${Aiprace.fmtNum(Math.round(osvcMajor.osvc_thous * 1000))} lidí)` : ""}</span>
+                  <span class="ctx-pill-sub">${osvcMajor && osvcMajor.osvc_chg_22_25_pct != null ? `Počet OSVČ 2022→2025: ${Aiprace.fmtPct(osvcMajor.osvc_chg_22_25_pct, true)}. ` : ""}${occ.osvc_pct >= 20 ? "Vysoký podíl OSVČ — data ISPV pokrývají jen zaměstnance, AI se OSVČ dotkne stejně." : "Převážně zaměstnanecký obor s dobrým pokrytím v ISPV."}</span>
                 </div>
               </div>
             ` : ""}

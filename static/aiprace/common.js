@@ -49,6 +49,9 @@ window.Aiprace = (function () {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       }).then(d => {
+        if (d.metadata && d.metadata.attrition_thresholds) {
+          Object.assign(ATTRITION, d.metadata.attrition_thresholds);
+        }
         d._byCode = {};
         for (const o of d.occupations) d._byCode[o.code] = o;
         return d;
@@ -142,13 +145,16 @@ window.Aiprace = (function () {
     ).toFixed(1);
   }
 
+  // Defaults are overwritten from data.json metadata.attrition_thresholds (economy-wide 55+ share)
+  const ATTRITION = { exposure_high: 6.0, exposure_low: 5.5, age55_high: 20.0, age55_very_high: 23.0 };
+
   function getDynamicAttritionZone(occ, w = DEFAULT_WEIGHTS) {
     const exp = computeExposure(occ, w);
     const a55 = occ.age55_pct;
     if (exp == null || a55 == null) return "stabilni";
-    if (exp >= 6.0 && a55 >= 15.0) return "ticha_automatizace";
-    if (exp >= 6.0 && a55 < 15.0) return "mlady_ai_obor";
-    if (exp < 5.5 && a55 >= 17.0) return "demograficky_nedostatek";
+    if (exp >= ATTRITION.exposure_high && a55 >= ATTRITION.age55_high) return "ticha_automatizace";
+    if (exp >= ATTRITION.exposure_high) return "mlady_ai_obor";
+    if (exp < ATTRITION.exposure_low && a55 >= ATTRITION.age55_very_high) return "demograficky_nedostatek";
     return "stabilni";
   }
 
@@ -777,6 +783,7 @@ Vyhodnoť prosím:
     barColor,
     computeExposure,
     getDynamicAttritionZone,
+    ATTRITION,
     copyTextSafe,
     debounce,
     renderNav,
