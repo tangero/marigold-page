@@ -43,6 +43,11 @@
 </section>
 {{ end }}
 
+{{- /* Promo průvodce AI & práce (marigold.cz/aiprace) - only on first page */ -}}
+{{ if eq $paginator.PageNumber 1 }}
+  {{ partial "aiprace-promo.html" . }}
+{{ end }}
+
 {{- /* Promo zóna (akce a reklamní sloty z vibecoding.cz) - only on first page */ -}}
 {{ if eq $paginator.PageNumber 1 }}
   {{ partial "ad-zone-top.html" (dict "surface" "homepage") }}
