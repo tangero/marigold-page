@@ -1,0 +1,100 @@
+{{- /* Promo pruh průvodce AI & práce (marigold.cz/aiprace) pod hero na titulce.
+       Čísla i index našeptávače se počítají při buildu ze static/aiprace/data.json a nsp.json,
+       takže sedí s nasazenou verzí průvodce. Index se načte až při prvním kliknutí do pole. */ -}}
+{{- $data := os.ReadFile "static/aiprace/data.json" | transform.Unmarshal -}}
+{{- $nsp := os.ReadFile "static/aiprace/nsp.json" | transform.Unmarshal -}}
+{{- $fteHit := 0.0 -}}
+{{- $fteBy := dict -}}
+{{- $items := slice -}}
+{{- range $data.occupations -}}
+  {{- $f := 0.0 -}}{{- with .fte_thous -}}{{- $f = float . -}}{{- end -}}
+  {{- $fteBy = merge $fteBy (dict .code $f) -}}
+  {{- if and .exposure (ge (float .exposure) 4.0) -}}{{- $fteHit = add $fteHit $f -}}{{- end -}}
+  {{- $items = $items | append (dict "n" .name "u" (printf "pruvodce.html?isco=%s" .code) "f" $f) -}}
+{{- end -}}
+{{- range $nsp -}}
+  {{- $f := index $fteBy .i | default 0.0 -}}
+  {{- $items = $items | append (dict "n" .t "u" (printf "pruvodce.html?nsp=%s" (urlquery .s)) "f" $f) -}}
+{{- end -}}
+{{- $items = sort $items "f" "desc" -}}
+{{- $out := slice -}}
+{{- range $items -}}{{- $out = $out | append (dict "n" .n "u" .u) -}}{{- end -}}
+{{- $index := resources.FromString "aiprace/search-index.json" ($out | jsonify) | fingerprint -}}
+{{- $mil := math.Floor (div $fteHit 1000.0) -}}
+<section class="aiprace-promo" aria-labelledby="aiprace-promo-title">
+  <div class="aiprace-promo-inner">
+    <div class="aiprace-promo-text">
+      <div class="aiprace-promo-eyebrow">Interaktivní průvodce</div>
+      <h2 id="aiprace-promo-title" class="aiprace-promo-title">Ohrožuje AI vaši práci? Podívejte se na čísla.</h2>
+      <p class="aiprace-promo-sub">Až {{ printf "%.0f" $mil }} milionů pracovních pozic se AI výrazně dotkne. Ukážu vám, jak, a řeknu vám, co s tím můžete dělat.</p>
+    </div>
+    <form class="aiprace-promo-form" action="/aiprace/obory.html" role="search" data-index="{{ $index.RelPermalink }}">
+      <div class="aiprace-promo-field">
+        <label for="aiprace-q" class="visually-hidden">Vaše profese</label>
+        <input id="aiprace-q" name="q" type="text" autocomplete="off" placeholder="Napište svou profesi, např. účetní, řidič, prodavačka"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="aiprace-list">
+        <ul id="aiprace-list" class="aiprace-promo-list" role="listbox" hidden></ul>
+      </div>
+      <button type="submit" class="aiprace-promo-btn">Zjistit</button>
+      <p class="aiprace-promo-empty" hidden>Tuhle profesi neznáme. Zkuste obecnější název, nebo <a href="/aiprace/obory.html">projděte všechny obory →</a></p>
+    </form>
+  </div>
+</section>
+<script>
+(function () {
+  var form = document.querySelector(".aiprace-promo-form");
+  if (!form) return;
+  var input = form.querySelector("#aiprace-q"), list = form.querySelector("#aiprace-list"),
+      empty = form.querySelector(".aiprace-promo-empty"), items = null, loading = null, shown = [], active = -1;
+  var base = "/aiprace/";
+  function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch(form.dataset.index).then(function (r) { return r.json(); })
+      .then(function (d) { items = d.map(function (x) { x.k = norm(x.n); return x; }); return items; });
+    return loading;
+  }
+  function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; }
+  function render() {
+    var q = norm(input.value.trim());
+    empty.hidden = true;
+    if (!q || !items) { shown = []; close(); return; }
+    var words = q.split(/\s+/), seen = {};
+    shown = [];
+    for (var i = 0; i < items.length && shown.length < 8; i++) {
+      var it = items[i];
+      if (seen[it.n] || !words.every(function (w) { return it.k.indexOf(w) !== -1; })) continue;
+      seen[it.n] = 1; shown.push(it);
+    }
+    list.innerHTML = "";
+    shown.forEach(function (it, i) {
+      var li = document.createElement("li");
+      li.id = "aiprace-opt-" + i; li.setAttribute("role", "option"); li.textContent = it.n;
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); go(it); });
+      list.appendChild(li);
+    });
+    active = -1;
+    if (shown.length) { list.hidden = false; input.setAttribute("aria-expanded", "true"); } else { close(); }
+  }
+  function mark() {
+    Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === active ? "true" : "false"); });
+    if (active >= 0) input.setAttribute("aria-activedescendant", "aiprace-opt-" + active); else input.removeAttribute("aria-activedescendant");
+  }
+  function go(it) { window.location.href = base + it.u; }
+  input.addEventListener("focus", load);
+  input.addEventListener("input", function () { load().then(render); });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); active = (active + 1) % shown.length; mark(); }
+    else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); active = active <= 0 ? shown.length - 1 : active - 1; mark(); }
+    else if (e.key === "Escape") { close(); }
+  });
+  input.addEventListener("blur", function () { setTimeout(close, 150); });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    load().then(function () {
+      if (!shown.length) render();  // keep the option chosen with the arrow keys
+      var pick = shown[active >= 0 ? active : 0];
+      if (pick) go(pick); else { close(); empty.hidden = !input.value.trim(); }
+    });
+  });
+})();
+</script>

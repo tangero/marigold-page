@@ -4071,3 +4071,112 @@ pre:has(code.language-mermaid), code.language-mermaid {
     }
   }
 }
+
+// Promo pruh průvodce AI & práce pod hero na titulce (layouts/partials/aiprace-promo.html)
+.aiprace-promo {
+  margin: 0 0 2rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid $border-color;
+}
+.aiprace-promo-inner {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1.25rem 2rem;
+  align-items: center;
+}
+.aiprace-promo-eyebrow {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: $blue;
+  margin-bottom: 0.35rem;
+}
+.aiprace-promo-title {
+  font-family: $georgia;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+.aiprace-promo-sub {
+  margin: 0;
+  color: $text-secondary;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.aiprace-promo-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.aiprace-promo-field {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.aiprace-promo-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  background: $white;
+  color: inherit;
+}
+.aiprace-promo-btn {
+  padding: 0.65rem 1.25rem;
+  background: $blue;
+  color: $white;
+  border: 0;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  &:hover { background: darken($blue, 8%); }
+}
+.aiprace-promo-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: $white;
+  border: 1px solid #cbd2d9;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  li {
+    padding: 0.5rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.95rem;
+    &:hover, &[aria-selected="true"] { background: $bg-subtle; }
+  }
+}
+.aiprace-promo-empty {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: $text-secondary;
+}
+@media (max-width: 700px) {
+  .aiprace-promo-inner { grid-template-columns: minmax(0, 1fr); }
+  .aiprace-promo-title { font-size: 1.25rem; }
+}
+[data-theme="dark"] {
+  .aiprace-promo { border-bottom-color: #2e3240; }
+  .aiprace-promo-sub, .aiprace-promo-empty { color: #b8bcc4; }
+  .aiprace-promo-eyebrow { color: #6db3f2; }
+  .aiprace-promo-field input, .aiprace-promo-list { background: #1f2228; border-color: #3a3f4b; color: #e0e0e0; }
+  .aiprace-promo-list li:hover, .aiprace-promo-list li[aria-selected="true"] { background: #2e3240; }
+}
+.aiprace-promo .visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
