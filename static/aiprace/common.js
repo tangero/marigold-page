@@ -428,7 +428,7 @@ window.Aiprace = (function () {
           <img src="patrick-zandl.jpg" alt="" width="72" height="72" loading="lazy" class="author-box-photo">
           <div>
             <h2 id="author-box-name" class="author-box-name">Patrick Zandl</h2>
-            <p class="author-box-role">Zandl AI Therapy Company</p>
+            <p class="author-box-role"><a href="https://www.zandl.cz/" target="_blank" rel="noopener">Zandl AI Therapy Company</a></p>
           </div>
         </div>
         <p class="author-box-bio">Na českém internetu jsem od devadesátých let jako zakladatel a spoluautor řady služeb, webů, článků i knih. Dnes mám firmu, kterou jsem v žertu nazval Zandl AI Therapy Company: pomáhám firmám s obavami z AI a s jejím zaváděním do podnikání. A jak se AI dotkne jednotlivců? O tom je tento web.</p>
