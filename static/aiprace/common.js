@@ -410,9 +410,47 @@ window.Aiprace = (function () {
     });
   }
 
+  const NEWSLETTER_URL = "https://zandl.substack.com/subscribe?utm_source=aiprace&utm_medium=author-box";
+
+  // "O autorovi + newsletter" box above the footer: the one thing (besides ads) the site
+  // asks of its readers. One source for all pages.
+  function renderAuthorBox() {
+    const footer = document.getElementById("site-footer");
+    if (!footer || !footer.parentNode || document.getElementById("author-box")) return;
+    const box = document.createElement("aside");
+    box.id = "author-box";
+    box.className = "author-box";
+    box.setAttribute("aria-labelledby", "author-box-name");
+    box.innerHTML = `
+      <div class="author-box-about">
+        <div class="author-box-eyebrow">O autorovi</div>
+        <div class="author-box-head">
+          <img src="patrick-zandl.jpg" alt="" width="72" height="72" loading="lazy" class="author-box-photo">
+          <div>
+            <h2 id="author-box-name" class="author-box-name">Patrick Zandl</h2>
+            <p class="author-box-role">Zandl AI Therapy Company</p>
+          </div>
+        </div>
+        <p class="author-box-bio">Na českém internetu jsem od devadesátých let jako zakladatel a spoluautor řady služeb, webů, článků i knih. Dnes mám firmu, kterou jsem v žertu nazval Zandl AI Therapy Company: pomáhám firmám s obavami z AI a s jejím zaváděním do podnikání. A jak se AI dotkne jednotlivců? O tom je tento web.</p>
+        <div class="author-box-links">
+          <a href="https://cs.wikipedia.org/wiki/Patrick_Zandl" target="_blank" rel="noopener">Wikipedie</a>
+          <a href="https://www.linkedin.com/in/PatrickZandl/" target="_blank" rel="noopener">LinkedIn</a>
+        </div>
+      </div>
+      <div class="author-box-cta">
+        <div class="author-box-eyebrow">Newsletter</div>
+        <h3 class="author-box-cta-title">Chcete být v obraze?</h3>
+        <p>V newsletteru píšu o tom podstatném ze světa technologií a o tom, jak se dotýkají lidí, společnosti a byznysu.</p>
+        <a class="btn-accent author-box-button" href="${NEWSLETTER_URL}" target="_blank" rel="noopener">Odebírat newsletter</a>
+        <span class="author-box-note">zandl.substack.com</span>
+      </div>`;
+    footer.parentNode.insertBefore(box, footer);
+  }
+
   function renderFooter(opts) {
     const mount = document.getElementById("site-footer");
     if (!mount) return;
+    renderAuthorBox();
     mount.innerHTML = `
       <div class="footer-marigold-links">
         <div class="footer-col">
