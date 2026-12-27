@@ -7,6 +7,9 @@ a projekt dodržuje [Semantic Versioning](https://semver.org/lang/cs/).
 
 ## [Unreleased]
 
+### Changed
+- [Skotsko 2027 (plán)](/skotsko-2027/#lety) uvádí místní časy přímých letů Praha–Glasgow, návrat z ostrova den před odletem a rezervy na přestupy. Přehled na webu a v PDF rozlišuje časy z nabídky letů a orientační spoje na květen 2027 (`static/skotsko-2027/index.html`, `trasa.css`, `Skye-Trail-2027.pdf`).
+
 ### Added
 - [Skotsko 2027 (plán)](/skotsko-2027/) v nabídce Další a v menu cestopisu West Highland Way. Nová stránka v `static/skotsko-2027/` obsahuje květnový plán cesty po Skye Trailu z jihu na sever, sedm pěších etap, přehledovou mapu, denní mapy s interaktivními výškovými profily, návrhy noclehů a itinerář v PDF.
 - Měření návštěvnosti cestopisu přes Google Analytics a Clicky ve stávajících účtech Marigoldu. Statická stránka `static/skotsko/index.html` používá vlastní hlavičku mimo šablony Huga.

@@ -60,3 +60,17 @@ dialog{background:var(--paper);padding:0;border:0;width:95vw;max-width:1300px;ma
 .pin em{display:none}
 @media(min-width:990px){.pin em{display:block;position:absolute;bottom:calc(100% - 6px);right:15px;white-space:nowrap;font:italic .77rem 'Source Serif 4',Georgia,serif;color:#183636;text-shadow:0 0 3px var(--paper),0 0 3px var(--paper)}.pin:first-of-type em,.pin:nth-of-type(4) em{right:auto;left:15px}}
 @media(min-width:990px){.pin:nth-of-type(4) em{right:15px;left:auto}.pin:nth-of-type(5) em{right:auto;left:15px}.pin:last-of-type em{right:15px;bottom:calc(100% - 6px)}}
+
+#lety{padding:clamp(42px,5vw,76px) 0;border-bottom:1px solid #b1bdb1}
+#lety .travelgrid{border-block:1px solid var(--line);margin:1.35rem 0 1rem;padding:1.25rem 0;align-items:stretch}
+.flight{display:flex;flex-direction:column;align-items:start}
+.flight h3{display:flex;align-items:center;gap:.45em;font:600 clamp(1.1rem,2.4vw,1.8rem)/1.2 var(--sans);font-variant-numeric:tabular-nums;margin:0}
+.flight h3 span:nth-child(2){color:var(--rust)}
+.flight p{margin:.65em 0 1em;text-wrap:pretty}.flight strong{white-space:nowrap}
+.flight a{margin-top:auto;font:600 .85rem var(--sans)}
+.flight strong,.transfer strong{color:var(--teal)}
+#lety .notice{max-width:none;margin:10px 0 0}
+#lety .notice a{color:inherit}
+@media(max-width:840px){.flight h3{font-size:clamp(1rem,5.55vw,1.52rem)}.flight+.flight{border-top:1px dashed var(--line);padding-top:1.15rem}}
+@media(max-width:365px){.bar .logo{font-size:.91rem;gap:4px}.bar>div{gap:9px}}
+@media print{#lety{break-inside:avoid}.flight a{display:none}}
