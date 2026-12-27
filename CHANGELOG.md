@@ -8,6 +8,7 @@ a projekt dodržuje [Semantic Versioning](https://semver.org/lang/cs/).
 ## [Unreleased]
 
 ### Added
+- [Skotsko 2027 (plán)](/skotsko-2027/) v nabídce Další a v menu cestopisu West Highland Way. Nová stránka v `static/skotsko-2027/` obsahuje květnový plán cesty po Skye Trailu z jihu na sever, sedm pěších etap, přehledovou mapu, denní mapy s interaktivními výškovými profily, návrhy noclehů a itinerář v PDF.
 - Měření návštěvnosti cestopisu přes Google Analytics a Clicky ve stávajících účtech Marigoldu. Statická stránka `static/skotsko/index.html` používá vlastní hlavičku mimo šablony Huga.
 - Cestopis [West Highland Way 2026](https://www.marigold.cz/skotsko/) v `static/skotsko/`. Samostatná stránka spojuje květnové zápisky a fotografie s mapou cesty, pěti denními mapami a interaktivními výškovými profily.
 - Článek „Portál občana napadli přes redakční systém, který stát tři roky neaktualizoval“ (`content/posts/2026/2026-12-08-portal-obcana-redakcni-system-bez-aktualizaci.md`) o útoku na Portál občana z 29. 11. 2026: stavba portálu (Strapi, publikace, aplikace), veřejně dostupná redakce, hypotézy průniku včetně CVE-2026-27886, atribuce Gothic Panda a komunikace státu. Titulní obrázek `static/assets/portal-obcana-hacked-gothic-panda.webp` (930×534, WebP 9 kB, snímek záložky s nápisem útočníka)
