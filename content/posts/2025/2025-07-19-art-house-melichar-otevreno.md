@@ -8,7 +8,7 @@ categories:
 title: "🎨 Art House Melichar - Melicharova vila otevřejna pro veřejnost - update 2.8. o video"
 ---
 
-Včera jsme otevírali [Art House Melichar](https://arthousemelichar.cz).  Ještě dopoledne nervozita z počasí, déšť by se nehodil. Ještě ve dvě hodiny jsem si říkal, že přijedou stěží umělci na svou vlastní vernisáž, ale rozhodně ne běžní lidé na zahájení v 16 hodin. Pak jsem si na chvilku sedl k počítači. Když jsem deset minut před čtvrtou vešel do haly Melicharovy vily, byla nacpaná k prasknutí, na prohlídku čekalo několik desítek lidí...
+Včera jsme otevírali Art House Melichar.  Ještě dopoledne nervozita z počasí, déšť by se nehodil. Ještě ve dvě hodiny jsem si říkal, že přijedou stěží umělci na svou vlastní vernisáž, ale rozhodně ne běžní lidé na zahájení v 16 hodin. Pak jsem si na chvilku sedl k počítači. Když jsem deset minut před čtvrtou vešel do haly Melicharovy vily, byla nacpaná k prasknutí, na prohlídku čekalo několik desítek lidí...
 
 ![Prohlídka vily](https://www.marigold.cz/assets/melichar-prohlidka.webp)
 
@@ -42,7 +42,7 @@ Vzpomenu si na Jakuba, který na našem autorském workshopu ve vile přespával
 ![Takhle vypadá vila dnes z venku, i s koncertem](https://www.marigold.cz/assets/melicharova-vila.webp)
 _Takhle dnes vypadá vila, i s koncertem_
 
-**Doražte podívat se osobně. Na galerii, na umění. Nebo na workshopy a akce. Přijdťe se naučit malovat, sochařit či psát... [Art House Melichar](https://arthousemelichar.cz)**
+**Doražte podívat se osobně. Na galerii, na umění. Nebo na workshopy a akce. Přijdťe se naučit malovat, sochařit či psát... Art House Melichar**
 
 Odpoledne od čtvrtka do soboty je vila a galerie přístupná veřejnosti. 
 
